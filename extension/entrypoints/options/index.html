@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Configuració – Corrector Català</title>
+    <meta name="manifest.open_in_tab" content="true" />
     <link rel="stylesheet" href="../../assets/options.css" />
   </head>
   <body>
@@ -11,34 +12,61 @@
       <header>
         <img src="/icon-48.png" alt="" width="32" height="32" />
         <h1 data-i18n="options_title"></h1>
+        <span class="version" id="version"></span>
       </header>
 
       <section>
-        <h2 data-i18n="options_server_section"></h2>
-        <label for="server-url" data-i18n="options_server_url"></label>
-        <input type="url" id="server-url" placeholder="https://corrector.damosenelblanco.com" />
-        <p class="help" data-i18n="options_server_url_help"></p>
-        <div class="actions-row">
-          <button id="test-server" data-i18n="options_server_test"></button>
-          <span id="test-result" class="test-result"></span>
-        </div>
+        <h2 data-i18n="options_behaviour_section"></h2>
+        <label class="check">
+          <input type="checkbox" id="picky" />
+          <span>
+            <strong data-i18n="popup_picky"></strong>
+            <span class="help" data-i18n="options_picky_help"></span>
+          </span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="other-languages" />
+          <span>
+            <strong data-i18n="popup_other_languages"></strong>
+            <span class="help" data-i18n="options_other_languages_help"></span>
+          </span>
+        </label>
+        <p class="note" data-i18n="options_privacy_note"></p>
       </section>
 
       <section>
         <h2 data-i18n="options_dict_section"></h2>
-        <p class="help" data-i18n="options_dict_help"></p>
-        <textarea id="dict" rows="6" spellcheck="false"></textarea>
+        <p class="help" id="dict-help" data-i18n="options_dict_help"></p>
+        <textarea id="dict" rows="6" spellcheck="false" aria-describedby="dict-help"></textarea>
+      </section>
+
+      <section>
+        <h2 data-i18n="options_rules_section"></h2>
+        <p class="help" id="rules-help" data-i18n="options_rules_help"></p>
+        <textarea id="rules" rows="4" spellcheck="false" aria-describedby="rules-help"></textarea>
       </section>
 
       <section>
         <h2 data-i18n="options_domains_section"></h2>
-        <p class="help" data-i18n="options_domains_help"></p>
-        <textarea id="domains" rows="6" spellcheck="false" placeholder="exemple.com&#10;mail.google.com"></textarea>
+        <p class="help" id="domains-help" data-i18n="options_domains_help"></p>
+        <textarea id="domains" rows="5" spellcheck="false" aria-describedby="domains-help" placeholder="exemple.com&#10;mail.google.com"></textarea>
+      </section>
+
+      <section>
+        <h2 data-i18n="options_server_section"></h2>
+        <label for="server-url" data-i18n="options_server_url"></label>
+        <input type="url" id="server-url" placeholder="https://corrector.damosenelblanco.com" aria-describedby="server-help" />
+        <p class="help" id="server-help" data-i18n="options_server_url_help"></p>
+        <div class="actions-row">
+          <button id="test-server" type="button" data-i18n="options_server_test"></button>
+          <button id="reset-server" type="button" class="link" data-i18n="options_reset_server"></button>
+          <span id="test-result" class="test-result" role="status" aria-live="polite"></span>
+        </div>
       </section>
 
       <div class="save-row">
-        <button id="save" class="primary" data-i18n="options_save"></button>
-        <span id="saved-flash" class="saved-flash" hidden data-i18n="options_saved"></span>
+        <button id="save" class="primary" type="button" data-i18n="options_save"></button>
+        <span id="saved-flash" class="saved-flash" hidden data-i18n="options_saved" role="status"></span>
       </div>
     </main>
     <script type="module" src="./main.ts"></script>

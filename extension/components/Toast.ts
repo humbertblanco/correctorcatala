@@ -111,7 +111,7 @@ export class Toast {
     this.host.style.top = '0';
     this.host.style.left = '0';
     this.host.style.pointerEvents = 'none';
-    document.body.appendChild(this.host);
+    (document.body ?? document.documentElement).appendChild(this.host);
     this.root = this.host.attachShadow({ mode: 'open' });
 
     const style = document.createElement('style');
@@ -120,6 +120,8 @@ export class Toast {
 
     const toast = document.createElement('div');
     toast.className = 'toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
 
     const close = document.createElement('button');
     close.className = 'close';

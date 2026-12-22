@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  extension:
+    name: Extension — typecheck, tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.3
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm -F corrector-catala-extension typecheck
+
+      - name: Unit tests
+        run: pnpm -F corrector-catala-extension test
+
+      - name: Build (Chrome MV3)
+        run: pnpm -F corrector-catala-extension build
+
+      - name: Install Playwright Chromium
+        run: pnpm -F corrector-catala-extension exec playwright install --with-deps chromium
+
+      - name: E2E tests (extension against a stub LanguageTool)
+        env:
+          E2E_SKIP_BUILD: '1'
+        run: pnpm -F corrector-catala-extension e2e
+
+      - name: Upload E2E results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: extension/e2e/.results/
+          retention-days: 7
+
+      - name: Build (Firefox)
+        run: pnpm -F corrector-catala-extension build:firefox
+
+      - name: Upload Chrome artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chrome-mv3
+          path: extension/.output/chrome-mv3/
+          retention-days: 14
+
+  server-lint:
+    name: Server — compose + nginx -t
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate docker-compose (Plesk and standalone)
+        run: |
+          cd server && cp .env.example .env
+          docker compose config -q
+          docker compose --profile standalone config -q
+
+      - name: nginx -t on the rendered configs (standalone + Plesk)
+        run: ./server/scripts/test-nginx-config.sh
+
+  shellcheck:
+    name: Shellcheck server scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run shellcheck
+        run: shellcheck -x server/scripts/*.sh server/plesk/*.sh

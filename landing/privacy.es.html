@@ -4,13 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Política de privacidad — Corrector Català</title>
-<meta name="description" content="Política de privacidad del Corrector Català: qué datos se procesan, quién es el responsable del tratamiento y derechos del usuario.">
-<meta name="theme-color" content="#c8102e">
+<meta name="description" content="Política de privacidad de Corrector Català: qué texto se envía y cuándo, qué campos no se leen nunca, qué se guarda, permisos de la extensión y derechos del usuario.">
+<link rel="canonical" href="https://corrector.damosenelblanco.com/privacy.es.html">
+<link rel="alternate" hreflang="ca" href="https://corrector.damosenelblanco.com/privacy.html">
+<link rel="alternate" hreflang="es" href="https://corrector.damosenelblanco.com/privacy.es.html">
+<link rel="alternate" hreflang="x-default" href="https://corrector.damosenelblanco.com/privacy.html">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#c8102e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
 :root {
-  --red: #c8102e;
-  --red-dark: #a30d24;
+  color-scheme: light dark;
+  --accent: #c8102e;
+  --accent-text: #c8102e;
+  --accent-hover: #a30d24;
+  --accent-soft: #fae6e8;
   --bg: #fbfaf6;
   --paper: #ffffff;
   --ink: #1a1a1a;
@@ -22,164 +31,167 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
+    --accent: #d42a43;
+    --accent-text: #ff7a8c;
+    --accent-hover: #ffa3af;
+    --accent-soft: rgba(255, 122, 140, 0.12);
     --bg: #16181d;
     --paper: #1f2128;
-    --ink: #e8e6e0;
-    --ink-soft: #c4c2bc;
-    --muted: #8a8a8a;
+    --ink: #ebe7df;
+    --ink-soft: #c0bdb6;
+    --muted: #9c9890;
     --line: #2c2f37;
     --line-strong: #3a3d46;
     --code-bg: #2a2d34;
   }
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 16px;
   line-height: 1.65;
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
-main { max-width: 720px; margin: 0 auto; padding: 56px 24px 80px; }
-h1 { font-size: 36px; margin: 0 0 8px; font-weight: 800; letter-spacing: -0.015em; }
-h2 { font-size: 22px; margin: 40px 0 12px; font-weight: 700; color: var(--red); }
-h3 { font-size: 17px; margin: 24px 0 8px; font-weight: 600; }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 10; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-weight: 600; text-decoration: none; }
+.skip:focus { top: 12px; color: var(--bg); }
+:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+main:focus { outline: none; }
+main { display: block; max-width: 740px; margin: 0 auto; padding: 48px 24px 80px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 32px; }
+.home { color: var(--ink); font-weight: 700; text-decoration: none; }
+.home:hover { color: var(--accent-text); }
+h1 { font-size: clamp(30px, 5vw, 38px); line-height: 1.15; margin: 0 0 8px; font-weight: 800; letter-spacing: -0.015em; }
+h2 { font-size: 22px; line-height: 1.25; margin: 44px 0 12px; font-weight: 700; color: var(--accent-text); }
+h3 { font-size: 17px; margin: 26px 0 8px; font-weight: 650; }
 p, li { color: var(--ink-soft); margin: 0 0 12px; }
 .lede { font-size: 17px; color: var(--ink); margin-top: 4px; }
-.meta { font-size: 13px; color: var(--muted); margin: 4px 0 36px; }
+.meta { font-size: 14px; color: var(--muted); margin: 4px 0 28px; }
 ul { padding-left: 22px; margin: 0 0 16px; }
 li { margin: 4px 0; }
-code, kbd {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-  background: var(--code-bg);
-  padding: 1px 5px;
-  border-radius: 3px;
-  font-size: 0.92em;
-}
-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 16px 0;
-  font-size: 14.5px;
-}
-th, td {
-  border-bottom: 1px solid var(--line);
-  padding: 10px 12px;
-  text-align: left;
-  vertical-align: top;
-  color: var(--ink-soft);
-}
-th { font-weight: 600; color: var(--ink); background: var(--code-bg); }
-a { color: var(--red); text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
-a:hover { color: var(--red-dark); }
-.highlight {
-  background: #fae6e8;
-  border-left: 3px solid var(--red);
-  padding: 14px 18px;
-  margin: 20px 0;
-  border-radius: 0 6px 6px 0;
-  color: var(--ink);
-}
-@media (prefers-color-scheme: dark) { .highlight { background: rgba(200, 16, 46, 0.08); color: var(--ink); } }
-nav.lang-toggle {
-  display: inline-flex;
-  font-size: 13px;
-  margin-bottom: 24px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  overflow: hidden;
-}
-nav.lang-toggle a {
-  padding: 5px 12px;
-  color: var(--muted);
-  text-decoration: none;
-  font-weight: 500;
-}
-nav.lang-toggle a.active { background: var(--ink); color: var(--bg); }
-footer {
-  margin-top: 60px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-  color: var(--muted);
-}
-footer a { color: var(--muted); text-decoration: none; }
-footer a:hover { color: var(--red); }
-.back { display: inline-block; margin-top: 12px; }
+strong { color: var(--ink); }
+code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
+.table-wrap { overflow-x: auto; margin: 16px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { border-bottom: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; color: var(--ink-soft); }
+th { font-weight: 650; color: var(--ink); background: var(--code-bg); }
+a { color: var(--accent-text); text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
+a:hover { color: var(--accent-hover); }
+.highlight { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 14px 18px; margin: 20px 0; border-radius: 0 8px 8px 0; color: var(--ink); }
+.highlight p { color: var(--ink); }
+.highlight p:last-child { margin-bottom: 0; }
+.lang-toggle { display: inline-flex; font-size: 13px; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
+.lang-toggle a { padding: 5px 11px; color: var(--muted); text-decoration: none; font-weight: 500; }
+.lang-toggle a[aria-current="page"] { background: var(--ink); color: var(--bg); }
+.lang-toggle a:not([aria-current]):hover { background: var(--paper); color: var(--ink); }
+footer { margin-top: 60px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+footer p { color: var(--muted); }
+footer a { color: var(--ink-soft); }
+footer a:hover { color: var(--accent-text); }
+.back { display: inline-block; margin-top: 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
-<main>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+<main id="contenido" tabindex="-1">
 
-  <nav class="lang-toggle">
-    <a href="/privacy.html">Català</a>
-    <a href="/privacy.es.html" class="active">Castellano</a>
-  </nav>
+  <div class="top">
+    <a class="home" href="/es.html">Corrector Català</a>
+    <nav class="lang-toggle" aria-label="Idioma de la página">
+      <a href="/privacy.html" hreflang="ca" lang="ca">Català</a>
+      <a href="/privacy.es.html" hreflang="es" lang="es" aria-current="page">Castellano</a>
+    </nav>
+  </div>
 
   <h1>Política de privacidad</h1>
-  <p class="meta">Versión 1.0 · Vigente desde el 8 de mayo de 2026</p>
+  <p class="meta">Versión 1.1 · Última actualización: 22 de diciembre de 2026 · Se aplica a la extensión v0.3.0 y a esta web (versión 1.0: 8 de mayo de 2026)</p>
 
-  <p class="lede">Este documento explica de forma directa qué datos procesa el Corrector Català y su servicio <code>corrector.damosenelblanco.com</code>, quién los procesa, durante cuánto tiempo y con qué finalidad.</p>
-
-  <h2>Qué se envía al servidor cuando usas la extensión o el demo</h2>
-
-  <p>Cuando escribes en un cuadro de texto de una página web con la extensión activada, o cuando pruebas el demo de la página de inicio, el texto que escribes (o el texto que pegas) se envía al servidor de corrección (por defecto, <code>https://corrector.damosenelblanco.com</code>) por HTTPS. El servidor lo procesa con el motor LanguageTool y devuelve los errores encontrados. La respuesta se procesa en tu navegador para dibujar los subrayados.</p>
+  <p class="lede">Este documento explica de forma directa qué datos procesa Corrector Català y su servicio <code>corrector.damosenelblanco.com</code>, quién los procesa, durante cuánto tiempo y con qué finalidad.</p>
 
   <div class="highlight">
-    <strong>El servidor no almacena tus textos ni las correcciones.</strong> Ninguna copia se guarda, ni en disco ni en memoria persistente. Una vez la petición se ha procesado, el texto desaparece.
+    <p><strong>En resumen:</strong> el texto solo sale de tu navegador para ir al servidor de corrección, y solo cuando escribes. El servidor no lo guarda. Los campos sensibles (contraseñas, correos, tarjetas, códigos…) no se leen nunca. No hay cookies, analíticas ni rastreadores.</p>
   </div>
+
+  <h2>Qué se envía al servidor</h2>
+
+  <p>Cuando escribes en un campo editable de una página web con la extensión activada, la extensión lee el texto <strong>solo del campo en el que escribes y solo mientras escribes en él</strong>, y lo envía por HTTPS al servidor de corrección configurado (por defecto, <code>https://corrector.damosenelblanco.com</code>). El servidor lo procesa con el motor LanguageTool y devuelve los errores encontrados; los subrayados se dibujan en tu navegador.</p>
+
+  <p>Para ahorrar peticiones, cuando un texto ya se ha comprobado <strong>solo se vuelven a enviar los párrafos que han cambiado</strong>. El resto se resuelve con una caché que vive solo en la memoria del navegador y se borra al cerrarlo.</p>
+
+  <p>La demo de la página de inicio funciona igual: el texto que escribes o pegas en ella se envía al mismo servidor para comprobarlo.</p>
+
+  <div class="highlight">
+    <p><strong>El servidor no almacena los textos que envías para corregir ni las correcciones.</strong> Ninguna copia se guarda, ni en disco ni en memoria persistente. Una vez procesada la petición, el texto desaparece. (La única excepción, en los logs técnicos, es el botón <span lang="ca">«Obre text al corrector web»</span> de las versiones antiguas de la extensión, que se explica a continuación.)</p>
+  </div>
+
+  <h3>Campos que la extensión no lee nunca</h3>
+  <ul>
+    <li>Contraseñas, correos electrónicos, URL, teléfonos y campos numéricos (<code>type="password"</code>, <code>email</code>, <code>url</code>, <code>tel</code>, <code>number</code>).</li>
+    <li>Campos con <code>autocomplete</code> de credenciales, pago o códigos de un solo uso (<code>current-password</code>, <code>new-password</code>, <code>username</code>, <code>cc-*</code>, <code>one-time-code</code>…).</li>
+    <li>Campos cuyo nombre indica datos sensibles (contraseña, token, IBAN, tarjeta, DNI/NIF…).</li>
+    <li>Campos marcados por la web con <code>spellcheck="false"</code> (o <code>data-gramm="false"</code>, <code>data-enable-grammarly="false"</code>) y editores de código.</li>
+  </ul>
+
+  <h3>El botón <span lang="ca">«Obre text al corrector web»</span></h3>
+  <p>El botón <span lang="ca">«Obre text al corrector web»</span> del menú de la extensión y la opción <span lang="ca">«Comprova la selecció al corrector web»</span> del menú contextual (la interfaz de la extensión está en catalán) abren la web del servidor configurado (por defecto, esta) con el texto que tienes seleccionado dentro de la dirección, hasta 4.000 caracteres. La página lo pone en la demo y lo quita enseguida de la barra de direcciones.</p>
+  <p>Desde la versión 0.3 el texto va después del signo <code>#</code> (<code>/#text=</code>): esta parte de la dirección <strong>nunca se envía al servidor</strong> y, por tanto, no aparece en los logs. Las versiones 0.1 y 0.2 usaban <code>?text=</code>, que sí puede quedar en los logs técnicos descritos a continuación; actualiza la extensión o copia y pega el texto directamente en la demo.</p>
 
   <h2>Logs técnicos</h2>
 
-  <p>El servidor (nginx) registra peticiones técnicas en logs estándar con la finalidad de detectar abusos y depurar errores. Estos logs contienen:</p>
+  <p>El servidor (nginx) registra las peticiones en logs estándar con la finalidad de detectar abusos y depurar errores. Estos logs contienen:</p>
   <ul>
     <li>La dirección IP que ha hecho la petición</li>
     <li>La hora exacta</li>
-    <li>El método HTTP, la ruta y el código de respuesta</li>
-    <li>El tamaño del cuerpo de la petición (no el contenido)</li>
-    <li>El agente de usuario del navegador</li>
+    <li>El método HTTP, la dirección solicitada (con sus parámetros) y el código de respuesta</li>
+    <li>El tamaño de la respuesta</li>
+    <li>El agente de usuario del navegador y, si el navegador la envía, la página de procedencia</li>
   </ul>
-  <p>No contiene ningún texto que hayas enviado para corregir. Los logs se retienen <strong>un máximo de 30 días</strong> y luego se purgan automáticamente.</p>
+  <p>Las comprobaciones envían el texto dentro del cuerpo de la petición, que no se registra: los logs no contienen el texto que corriges. La única excepción es la dirección que abrían las versiones 0.1 y 0.2 de la extensión con el botón <span lang="ca">«Obre text al corrector web»</span>, descrita en el apartado anterior. Los logs se retienen <strong>un máximo de 30 días</strong> y luego se purgan automáticamente.</p>
 
   <h2>Qué almacena la extensión en tu navegador</h2>
 
-  <p>La extensión guarda algunas preferencias a través de <code>chrome.storage.sync</code>, que se sincroniza entre dispositivos del mismo usuario de Chrome:</p>
+  <p>La extensión guarda la configuración en <code>chrome.storage.sync</code>. Si tienes activada la sincronización del navegador, es el navegador quien la sincroniza entre tus dispositivos; nosotros no tenemos acceso.</p>
   <ul>
-    <li>Si está activada o no</li>
-    <li>La variante de catalán o castellano elegida (general, valenciano, balear, castellano o "auto")</li>
+    <li>Si está activada, la variante elegida, el modo exigente y si se corrigen otros idiomas</li>
     <li>La URL del servidor que utiliza</li>
-    <li>Tu diccionario personal (palabras a ignorar)</li>
-    <li>La lista de dominios donde la has desactivado</li>
-    <li>Por origen, la variante manual que has elegido</li>
-    <li>Los hostnames donde has descartado el toast de editor no compatible</li>
+    <li>Tu diccionario personal (palabras a ignorar) y las reglas que has desactivado</li>
+    <li>Las webs donde la has desactivado y, por web, la variante que hayas elegido a mano</li>
+    <li>Los avisos que ya has cerrado</li>
   </ul>
-  <p>Todo esto se queda en tu navegador. No se envía a ningún sitio. Puedes borrarlo desinstalando la extensión.</p>
+  <p>Todo esto se queda en tu navegador y no se envía a ningún sitio. Puedes borrarlo desinstalando la extensión.</p>
 
-  <h2>Permisos de Chrome que pide la extensión</h2>
+  <h2>Esta web</h2>
+  <p>La página de inicio y esta política no usan cookies, analíticas ni recursos de terceros (ninguna fuente externa, ningún CDN). La demo no guarda nada en el navegador: las palabras que ignoras en ella solo duran hasta que cierras la página.</p>
 
+  <h2>Permisos que pide la extensión</h2>
+
+  <div class="table-wrap">
   <table>
-    <thead><tr><th>Permiso</th><th>Por qué</th></tr></thead>
+    <thead><tr><th scope="col">Permiso</th><th scope="col">Por qué</th></tr></thead>
     <tbody>
-      <tr><td><code>storage</code></td><td>Para guardar tus preferencias y el diccionario personal.</td></tr>
-      <tr><td><code>activeTab</code></td><td>Para saber el dominio de la pestaña actual cuando haces clic en "Desactivar en este dominio" o "Abrir texto en el corrector web".</td></tr>
-      <tr><td><code>contextMenus</code></td><td>Reservado para futuras opciones del menú contextual del navegador (hoy no se utiliza).</td></tr>
-      <tr><td><code>scripting</code></td><td>Para inyectar el script de corrección en la página activa cuando lo necesites (es como se obtiene la selección para el botón "Abrir en el corrector web").</td></tr>
-      <tr><td><code>&lt;all_urls&gt;</code> (opcional)</td><td>Para activar el corrector en todos los sitios. <strong>Es opcional</strong>: puedes no concederlo y activarlo solo en sitios concretos.</td></tr>
+      <tr><td><code>storage</code></td><td>Guardar la configuración y el diccionario personal.</td></tr>
+      <tr><td><code>activeTab</code> y <code>scripting</code></td><td>Leer el texto <strong>seleccionado</strong> de la pestaña activa solo cuando haces clic en <span lang="ca">«Obre text al corrector web»</span>.</td></tr>
+      <tr><td><code>contextMenus</code></td><td>La opción <span lang="ca">«Comprova la selecció al corrector web»</span> del menú contextual.</td></tr>
+      <tr><td>Acceso a <code>corrector.damosenelblanco.com</code></td><td>Enviar el texto al servidor por defecto.</td></tr>
+      <tr><td>Acceso a otro servidor (opcional)</td><td>Solo si configuras un servidor propio; el navegador te lo pide al guardarlo.</td></tr>
+      <tr><td>Script de contenido en todas las webs</td><td>Detectar cuándo escribes en un campo editable, también dentro de iframes. No lee nada hasta que escribes en él.</td></tr>
     </tbody>
   </table>
+  </div>
 
   <h2>Terceros</h2>
-  <p>El Corrector Català <strong>no usa ninguna analítica, rastreador, ni servicio publicitario de terceros</strong>. No hay Google Analytics, ni Facebook Pixel, ni cookies de marca, ni nada equivalente. La página de inicio y la extensión no cargan recursos externos (ninguna fuente de Google, ningún CDN).</p>
-  <p>El único tercero al que viajan datos es el servidor de LanguageTool que hayas configurado. Por defecto es el que mantenemos nosotros en <code>corrector.damosenelblanco.com</code>; puedes poner otro (el tuyo propio) en la página de opciones de la extensión.</p>
+  <p>Corrector Català <strong>no usa ninguna analítica, rastreador ni servicio publicitario de terceros</strong>. No hay Google Analytics, ni Facebook Pixel, ni cookies de marca, ni nada equivalente.</p>
+  <p>El único lugar al que viaja el texto es el servidor de LanguageTool que tengas configurado. Por defecto es el que mantenemos nosotros en <code>corrector.damosenelblanco.com</code>; puedes poner otro (el tuyo propio) en la página de opciones de la extensión. Si usas un servidor de otro administrador, su política puede ser distinta.</p>
 
   <h2>Responsable del tratamiento</h2>
   <p>El servidor <code>corrector.damosenelblanco.com</code> lo mantiene y opera <a href="https://damosenelblanco.com" target="_blank" rel="noopener">Damos en el Blanco</a>, una agencia creativa y tecnológica con sede en Barcelona. El correo de contacto para cualquier cuestión relacionada con la privacidad es <a href="mailto:hola@damosenelblanco.com">hola@damosenelblanco.com</a>.</p>
 
   <h2>Derechos del usuario</h2>
-  <p>Como no recopilamos datos personales identificables, no tenemos ningún registro tuyo a borrar en una base de datos. Si nos lo pides, podemos purgar las entradas de log donde aparece tu IP escribiendo a la dirección anterior. La supresión se hace en un plazo máximo de 7 días hábiles.</p>
+  <p>Como no recopilamos datos personales identificables, no tenemos ningún registro tuyo que borrar en una base de datos. Si nos lo pides, podemos purgar las entradas de log donde aparece tu IP escribiendo a la dirección anterior. La supresión se hace en un plazo máximo de 7 días hábiles.</p>
 
   <h2>Cambios en esta política</h2>
   <p>Si cambia, lo publicaremos aquí con una nueva fecha en la cabecera y, para cambios sustantivos, anunciaremos el cambio en la página de inicio y en el README del repositorio en <a href="https://github.com/humbertblanco/correctorcatala">github.com/humbertblanco/correctorcatala</a>.</p>

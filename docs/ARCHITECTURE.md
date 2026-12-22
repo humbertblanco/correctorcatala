@@ -3,105 +3,82 @@
 ## Visió general
 
 ```
-┌──────────────────────────────────────────┐         ┌──────────────────────────┐
-│ Pestanya del navegador                    │         │ VPS                       │
-│                                          │         │                          │
-│  ┌──────────────┐  message  ┌──────────┐ │  HTTPS  │ ┌──────────┐ HTTP ┌────┐ │
-│  │ content.ts   │──────────▶│ background│─────────▶ │  nginx   │─────▶│ LT │ │
-│  │ (per tab)    │  results  │ (sw)     │ │  CORS   │ │  TLS     │      │8010│ │
-│  │ - editors    │◀──────────│ - cache  │◀───────── │ │  rate-lim│      └────┘ │
-│  │ - marks      │           │ - settings│ │         │ │  CORS    │             │
-│  │ - popup      │           │ - api    │ │         │ └──────────┘             │
-│  └──────────────┘           └──────────┘ │         │                          │
-└──────────────────────────────────────────┘         └──────────────────────────┘
+┌──────────────────────────────────────────────┐        ┌───────────────────────────────┐
+│ Pestanya (i cada iframe)                      │        │ VPS                            │
+│                                              │        │                               │
+│  ┌──────────────────┐ missatge ┌───────────┐ │ HTTPS  │ ┌─────────┐ HTTP ┌──────────┐ │
+│  │ content.ts       │─────────▶│ background│─────────▶ │  nginx  │─────▶│ LT 6.7   │ │
+│  │ - focus → adapter│  matches │ (SW)      │ │        │ │ TLS     │ XFF  │ fastText │ │
+│  │ - idioma         │◀─────────│ - cau/par.│◀───────── │ │ límits  │      │ cau frase│ │
+│  │ - desplaçament   │          │ - 429/retry││        │ └─────────┘      └──────────┘ │
+│  │ - targeta        │          │ - filtres │ │        │                               │
+│  └──────────────────┘          └───────────┘ │        │                               │
+└──────────────────────────────────────────────┘        └───────────────────────────────┘
 ```
 
-## Decisions clau i raons
+## Cicle de comprovació
 
-### El service worker fa les crides HTTPS, no el content script
-Els content scripts viuen dins l'origen de la pàgina amfitriona. Llocs amb CSP estricte (Twitter/X, Facebook, GitHub) bloquegen `fetch` cap a tercers. El service worker té un origen propi i fix, així que CORS només cal configurar-lo per a `chrome-extension://<id>` i prou.
+1. **Focus.** `content.ts` escolta `focusin` (amb `composedPath()[0]`, per veure editors dins de *shadow roots*). `lib/editors/index.ts` → `resolveEditable()` decideix si el camp és elegible i retorna l'element on cal enganxar l'adaptador (el *host* d'edició més extern en el cas de `contenteditable`). Els camps sensibles i els editors de codi es descarten aquí.
+2. **Adaptador.** `createAdapter()` crea un `TextareaAdapter` (mirall) o un `ContentEditableAdapter` (CSS Custom Highlight API). Tots dos implementen `EditorAdapter` (`lib/editors/types.ts`): exposen el text, dibuixen els *matches* que reben i informen dels clics. No fan cap petició.
+3. **Escriptura.** Cada canvi de text arriba a `content.ts`, que **desplaça els subratllats existents** al nou text (`shiftMatches`, `lib/matches.ts`) perquè segueixin les paraules mentre s'escriu, i programa una comprovació (550 ms; 250 ms si l'últim caràcter acaba una paraula).
+4. **Idioma.** `lib/language.ts` → `decideLanguage()` combina la configuració i el detector local (`lib/dialect-detect.ts`): català (central / valencià / balear), castellà o una altra llengua (anglès, francès, italià, portuguès, alemany). Els textos llargs i poc clars s'envien com a `language=auto` i decideix el fastText del servidor.
+5. **Fons.** El *service worker* (`entrypoints/background.ts` + `lib/check-service.ts`):
+   - parteix el text en línies (`lib/checker.ts`) i en busca cadascuna a la **cau per paràgraf** (LRU de 1.500 entrades);
+   - empaqueta les línies que falten en lots separats per una línia en blanc (LanguageTool les tracta com a paràgrafs independents) i fa com a molt 2 peticions alhora;
+   - **fusiona** peticions idèntiques en curs;
+   - si el servidor respon **429**, entra en pausa global el temps que diu `Retry-After` (o *backoff* exponencial) i ho comunica a la pestanya, que reintenta sola;
+   - aplica el diccionari personal i les regles desactivades.
+6. **Resposta.** `content.ts` descarta respostes superades, desfà solapaments (`deoverlap`), aplica els «ignora aquí» (clau = regla + text, no posició) i, si el text ha canviat mentre esperava, hi desplaça els *matches* abans de pintar-los.
 
-### CSS Custom Highlight API per a contenteditable
-La forma més comuna de pintar subratllats sobre `[contenteditable]` és embolicar les paraules amb errors en `<span>`s. Això **muta el DOM de l'usuari**, trenca *frameworks* (React, ProseMirror) i sovint provoca pèrdua de cursor.
+## Decisions clau
 
-L'API [`CSS.highlights`](https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API) (Chromium ≥ 105) ens permet declarar Ranges decoratius **sense tocar el DOM**. El cost: hit-testing dels clics requereix `caretRangeFromPoint`/`caretPositionFromPoint` per saber on s'ha clicat, que és el que fem a `lib/editors/contenteditable.ts`.
+### Les crides HTTPS les fa el *service worker*
+Els *content scripts* viuen dins l'origen de la pàgina; webs amb CSP estricta bloquejarien el `fetch`. El *service worker* té permís explícit per al servidor per defecte (`host_permissions`) i en demana un d'opcional si configures un servidor propi.
 
-### Mirror-overlay per a `<textarea>`
-`<textarea>` no exposa la seva estructura interna de glyphs. La tècnica establerta (Grammarly, GhostText) és clonar el textarea com un `<div>` absolutament posicionat amb tots els estils computats sincronitzats, i pintar-hi els marcadors. És el que implementa `lib/editors/textarea.ts`.
+### Subratllats sense tocar el DOM de l'usuari
+- **`contenteditable`**: CSS Custom Highlight API. Un registre compartit per marc amb tres `Highlight` (ortografia, gramàtica, estil) que reuneix els rangs de tots els adaptadors vius. L'estil `::highlight()` s'injecta al document i a cada *shadow root* que conté un editor.
+- **`<textarea>` / `<input>`**: un mirall `position: fixed` al `body` (mai embolcallant el camp: trencava el cercador de Google), amb `box-sizing: border-box`, compensació de barra de desplaçament, centrat vertical per a `<input>` i retall (`clip-path`) segons els contenidors amb desplaçament. El mirall no rep clics: el clic arriba al camp (el cursor es col·loca bé) i es comprova contra els rectangles dels subratllats.
 
-### Detecció de variant per heurística simple
-LanguageTool té diccionaris diferents per a estàndard, valencià i balear. Detectar-ho automàticament val la pena perquè l'usuari mitjà no sap que ha de triar.
+### Text pla amb salts de línia virtuals
+Els editors rics posen cada línia en un bloc (`<div>`, `<p>`, `<li>`…). L'aplanament (`lib/editors/flatten.ts`) insereix un `\n` virtual entre blocs i per cada `<br>`, de manera que «Hola» i «com estàs» en dues línies no arriben a LanguageTool com «Holacom estàs». El mapa d'*offsets* ignora aquests caràcters virtuals.
 
-L'algorisme (`lib/dialect-detect.ts`) busca **tokens marcadors** distintius (p. ex., `hui`, `noltros`) amb pesos. Si el text supera un llindar i una variant domina amb un ratio ≥ 1.8 sobre l'altra, l'aplica. Si no, *fallback* a `ca-ES`.
+### Substitucions pel canal d'edició del navegador
+Aplicar un suggeriment selecciona el rang exacte i fa `document.execCommand('insertText')`. Així React, Lexical, ProseMirror, Slate, Draft.js, Gmail o WhatsApp s'assabenten del canvi i **Ctrl+Z funciona**. Si el navegador ho rebutja, es fa una substitució directa amb un esdeveniment `input`.
 
-És intencionadament conservador. Una mala detecció introdueix falsos positius (text marcat com a error perquè la variant està mal seleccionada). Preferim ser neutrals i deixar l'override manual a la popup.
+### Comprovació incremental per paràgrafs
+Escriure al final d'un text de 20 paràgrafs només envia el paràgraf editat. Menys càrrega al servidor, respostes més ràpides i menys risc de topar amb el límit de peticions.
 
-### Cau LRU al service worker
-Quan l'usuari fa **typo → ctrl-z → re-typo**, fins i tot un debounce de 700ms genera 3 peticions idèntiques. La cau LRU per `(text, variant)` les redueix a 1.
-
-50 entrades són suficients (~25 KB de matches a memòria, descartable).
+### Detector d'idioma local
+Marcadors ponderats, tots amb límits de paraula Unicode (`(?<![\p{L}])…(?![\p{L}])`): el `\b` de JavaScript és ASCII i no reconeix paraules com «és», «però» o «està». El balear no compta el pronom reflexiu «es»/«s'» (que el català central fa servir constantment), sinó l'article salat davant de noms.
 
 ### Llicència
-Tot el repositori és **AGPLv3**. La justificació:
-
-- LanguageTool és LGPL 2.1. **No l'enllacem** — només cridem la seva API HTTP. La crida per xarxa **no és obra derivada** sota la jurisprudència de LGPL/AGPL. Per tant, no hi ha cap obligació legal de cap llicència concreta per a la nostra extensió.
-- AGPLv3 és la llicència triada perquè és coherent amb l'ecosistema (LT, Softcatalà) i evita que algú clonï el nostre kit d'autohostatge i el comercialitzi com a SaaS sense compartir les modificacions.
-- Si en el futur tercers volen contribuir amb codi més ergonòmic per a Chrome Web Store i prefereixen MIT, podem dual-licenciar només `extension/`. `server/` es queda AGPL.
-
-## Fluxos principals
-
-### Inicialització de pestanya
-
-1. `content.ts` s'injecta a `document_idle`.
-2. Llegeix la configuració. Si està desactivat o el domini és exclós, surt.
-3. Escaneja `EDITOR_SELECTOR` i adjunta un `EditorAdapter` per element trobat.
-4. Inicia un `MutationObserver` per detectar editors afegits dinàmicament (SPA, etc.).
-5. Per cada adapter, fa una primera comprovació amb un retard de 200 ms.
-
-### Cicle de comprovació
-
-1. L'usuari escriu → l'adapter emet `onTextChange`.
-2. `content.ts` programa un `setTimeout` (700 ms). Si arriben més canvis, es cancel·la i es reprograma.
-3. Quan dispara, llegeix el text actual, calcula la variant resolta i envia un missatge `check` al background.
-4. El background:
-   - Si està desactivat globalment → torna `{ matches: [] }`.
-   - Mira el cau → si hit, torna sense fer fetch.
-   - Si miss, fa `POST /v2/check` al servidor → desa al cau → filtra paraules del diccionari personal → torna.
-5. `content.ts` rep el resultat. Si el text actual ja no és el que va enviar, ignora la resposta (cursa: text canviat). Si no, demana a l'adapter que renderitzi `setMatches(matches)`.
-
-### Aplicar suggeriment
-
-1. L'usuari clica un subratllat. L'adapter detecta el match i emet `onMatchClick(idx, rect)`.
-2. `content.ts` mostra `SuggestionCard` (component Shadow DOM, mount únic per pestanya) ancorat a `rect`.
-3. L'usuari clica una substitució → `onApply(replacement)` crida `adapter.applyReplacement(offset, length, value)`.
-4. L'adapter modifica el text **i emet `input`** perquè els *frameworks* del lloc se sincronitzin.
-5. `content.ts` força un re-check (text canviat).
+Tot el repositori és **AGPLv3**. L'extensió no enllaça LanguageTool (LGPL 2.1): només en crida l'API HTTP.
 
 ## Mòduls
 
-| Mòdul                                   | Responsabilitat                                            |
-|-----------------------------------------|------------------------------------------------------------|
-| `entrypoints/background.ts`             | Router de missatges, cau LRU, client API                   |
-| `entrypoints/content.ts`                | Orquestrador: detecta editors, gestiona cicle de check     |
-| `entrypoints/popup/`                    | Popup ràpid: enabled, variant, desactivar domini           |
-| `entrypoints/options/`                  | Configuració: server, dict, dominis                        |
-| `lib/api.ts`                            | `POST /v2/check` + `GET /v2/languages`                     |
-| `lib/cache.ts`                          | LRU de matches, key=`sha256(text|variant)`                  |
-| `lib/dialect-detect.ts`                 | Heurística de detecció de variant                          |
-| `lib/settings.ts`                       | Wrapper tipat sobre `chrome.storage.sync` + helpers        |
-| `lib/messaging.ts`                      | `sendToBackground` i `onMessage` tipats                    |
-| `lib/i18n.ts`                           | `t(key)` + helpers de variant a label                      |
-| `lib/editors/types.ts`                  | Interfície `EditorAdapter`                                 |
-| `lib/editors/textarea.ts`               | Adapter per `<textarea>` i `<input>` mitjançant mirror     |
-| `lib/editors/contenteditable.ts`        | Adapter per `[contenteditable]` via CSS Highlight API      |
-| `components/SuggestionCard.ts`          | Popup Shadow DOM amb suggeriments                          |
+| Mòdul | Responsabilitat |
+|---|---|
+| `entrypoints/content.ts` | Orquestrador per marc: focus, adaptadors, desplaçament, comprovació, reintents, targeta |
+| `entrypoints/background.ts` | Router de missatges, menú contextual, configuració en calent |
+| `entrypoints/popup/`, `entrypoints/options/` | Interfície de configuració |
+| `lib/check-service.ts` | Cau per paràgraf, lots, fusió de peticions, pausa per 429 |
+| `lib/checker.ts` | Partir en línies, empaquetar, redistribuir *offsets*, filtres |
+| `lib/api.ts` | `POST /v2/check`, `GET /v2/languages`, temps d'espera, `Retry-After` |
+| `lib/language.ts`, `lib/dialect-detect.ts` | Decisió d'idioma i variant |
+| `lib/matches.ts` | Gravetat, colors, solapaments, desplaçament de *matches* |
+| `lib/editors/` | `resolveEditable`, adaptadors i aplanament de text |
+| `components/` | Targeta de suggeriments, indicador d'estat, avisos (Shadow DOM) |
 
 ## Backend
 
-| Servei      | Imatge                              | Funció                            |
-|-------------|-------------------------------------|-----------------------------------|
-| languagetool | `erikvl87/languagetool:latest`       | Motor LT, port intern 8010        |
-| nginx       | `nginx:1.27-alpine`                  | TLS, CORS, rate-limit             |
-| certbot     | `certbot/certbot:latest`             | Renovació de certificat (12h)     |
+| Servei | Imatge | Funció |
+|---|---|---|
+| languagetool | `erikvl87/languagetool` | LanguageTool 6.7 amb fastText, cau de frases, `trustXForwardForHeader` |
+| nginx | Plesk (producció) o `nginx:1.27-alpine` (autònom) | TLS, CORS, límits per IP, `Retry-After`, capçaleres de seguretat |
 
-El nginx renderitza `nginx/templates/api.conf.template` a través d'`envsubst` (funció pròpia de la imatge oficial).
+Detalls i *runbook* a [`INSTALL_SERVER.md`](INSTALL_SERVER.md) i [`DEPLOYMENT_NOTES.md`](DEPLOYMENT_NOTES.md).
+
+## Proves
+
+- `pnpm test` — unitàries (Vitest; `happy-dom` per a l'aplanament i els adaptadors).
+- `pnpm -F corrector-catala-extension e2e` — Playwright carrega l'extensió compilada contra un servidor LanguageTool simulat i una pàgina amb tots els tipus d'editor.

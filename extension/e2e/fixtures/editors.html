@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<title>Corrector Català — e2e editors</title>
+<!--
+  Fixture for the end-to-end tests. Every editor has explicit px font,
+  line-height, border and padding so tests can compute where a word is drawn
+  (rect + border + padding + canvas measureText) without relying on the
+  extension's own mirror. Everything is laid out to fit a 1280×800 viewport
+  so coordinate clicks never need scrolling. No coloured pixels anywhere:
+  the tests detect painted underlines by looking for saturated colour.
+-->
+<style>
+  html, body { margin: 0; background: #fff; color: #111; }
+  body {
+    padding: 12px 16px;
+    font: 16px/24px Arial, Helvetica, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  *:focus, *:focus-visible { outline: none !important; }
+  h1 { font-size: 14px; line-height: 20px; margin: 0 0 6px; font-weight: normal; color: #555; }
+  label, .label { display: block; font: 12px/16px Arial, Helvetica, sans-serif; color: #555; margin: 0 0 2px; }
+  .cols { display: grid; grid-template-columns: 500px 520px; column-gap: 40px; align-items: start; }
+  .row { margin: 0 0 10px; }
+  textarea, input, [contenteditable] {
+    font: 16px/24px Arial, Helvetica, sans-serif;
+    color: #111;
+    caret-color: #111;
+    background: #fff;
+    margin: 0;
+  }
+
+  /* Readiness canary: the harness types here until the extension reacts. */
+  #canary { box-sizing: border-box; width: 470px; height: 34px; padding: 4px 8px; border: 1px solid #bbb; resize: none; }
+
+  /* Main textarea: content-box sizing, thick border, asymmetric padding. */
+  #ta {
+    box-sizing: content-box;
+    width: 440px; height: 96px;
+    padding: 10px 14px;
+    border: 6px solid #888;
+    resize: none;
+    white-space: pre-wrap;
+  }
+  #inp { box-sizing: content-box; width: 440px; height: 24px; padding: 6px 12px; border: 3px solid #888; }
+  #ce { box-sizing: border-box; width: 470px; min-height: 64px; padding: 6px 10px; border: 2px solid #888; }
+  #ce > div { margin: 0; }
+
+  .excluded { display: grid; grid-template-columns: repeat(3, 160px); gap: 4px 12px; }
+  .excluded input, .excluded textarea {
+    box-sizing: border-box; width: 160px; height: 30px; padding: 2px 6px; border: 1px solid #bbb; resize: none;
+  }
+
+  #ifr { display: block; width: 500px; height: 96px; border: 2px solid #888; padding: 0; background: #fff; }
+
+  #scroller { width: 500px; height: 120px; overflow: auto; border: 2px solid #888; background: #fff; }
+  #scroller .spacer { height: 140px; color: #777; font-size: 13px; line-height: 18px; padding: 4px 8px; box-sizing: border-box; }
+  #ta-scroll {
+    display: block;
+    box-sizing: content-box;
+    width: 440px; height: 120px;
+    padding: 4px 8px;
+    border: 2px solid #888;
+    margin: 0 4px;
+    resize: none;
+  }
+</style>
+</head>
+<body>
+<h1>Corrector Català · fixture e2e</h1>
+<div class="cols">
+  <div class="col">
+    <div class="row">
+      <label for="canary">canari</label>
+      <textarea id="canary" rows="1"></textarea>
+    </div>
+    <div class="row">
+      <label for="ta">textarea (content-box, vora 6px, farciment 10/14px)</label>
+      <textarea id="ta"></textarea>
+    </div>
+    <div class="row">
+      <label for="inp">input type=text</label>
+      <input id="inp" type="text">
+    </div>
+    <div class="row">
+      <span class="label">contenteditable amb línies en &lt;div&gt;</span>
+      <div id="ce" contenteditable="true"><div>Hola</div><div>com estàs, aixo es una prova</div></div>
+    </div>
+    <div class="row">
+      <span class="label">contenteditable dins d'un shadow root obert</span>
+      <cc-shadow-editor id="shadow-host"></cc-shadow-editor>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="row">
+      <span class="label">camps que NO s'han de corregir</span>
+      <div class="excluded">
+        <input id="email" type="email" aria-label="email">
+        <input id="pwd" type="password" aria-label="password">
+        <input id="url" type="url" aria-label="url">
+        <input id="tel" type="tel" aria-label="tel">
+        <input id="num" type="number" aria-label="number">
+        <input id="otp" type="text" autocomplete="one-time-code" aria-label="one-time-code">
+        <input id="ccnum" type="text" autocomplete="cc-number" aria-label="cc-number">
+        <input id="user" type="text" autocomplete="username" aria-label="username">
+        <input id="curpwd" type="text" autocomplete="current-password" aria-label="current-password">
+        <input id="newpwd" type="text" autocomplete="new-password" aria-label="new-password">
+        <textarea id="nospell" spellcheck="false" aria-label="spellcheck=false"></textarea>
+        <textarea id="nogramm" data-gramm="false" aria-label="data-gramm=false"></textarea>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">iframe srcdoc amb &lt;body contenteditable&gt; (tipus TinyMCE)</span>
+      <iframe id="ifr" title="editor"
+        srcdoc="<!doctype html><html lang='ca'><head><meta charset='utf-8'><style>html,body{background:#fff}body{margin:6px 10px;font:16px/24px Arial,Helvetica,sans-serif;color:#111;-webkit-font-smoothing:antialiased}body:focus{outline:none}p{margin:0}</style></head><body id='tinymce' class='mce-content-body' contenteditable='true'><p><br></p></body></html>"></iframe>
+    </div>
+    <div class="row">
+      <span class="label">contenidor amb scroll: el textarea en surt parcialment</span>
+      <div id="scroller">
+        <div class="spacer">Contingut per sobre del textarea.</div>
+        <textarea id="ta-scroll"></textarea>
+        <div class="spacer">Contingut per sota del textarea.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  customElements.define('cc-shadow-editor', class extends HTMLElement {
+    constructor() {
+      super();
+      const root = this.attachShadow({ mode: 'open' });
+      root.innerHTML =
+        '<style>' +
+        ':host{display:block}' +
+        '.ed{box-sizing:border-box;width:470px;min-height:40px;padding:6px 10px;border:2px solid #888;' +
+        'font:16px/24px Arial,Helvetica,sans-serif;color:#111;background:#fff;-webkit-font-smoothing:antialiased}' +
+        '.ed:focus{outline:none}' +
+        '</style>' +
+        '<div class="ed" contenteditable="true" role="textbox" aria-label="shadow editor"></div>';
+    }
+  });
+
+  // Hide the first line of #ta-scroll above the scroller's visible area:
+  // spacer (140px) + 30px = border + padding + first 24px line.
+  const scroller = document.getElementById('scroller');
+  scroller.scrollTop = 170;
+</script>
+</body>
+</html>

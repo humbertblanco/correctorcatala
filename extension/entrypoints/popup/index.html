@@ -6,17 +6,18 @@
     <title>Corrector Català</title>
     <link rel="stylesheet" href="../../assets/popup.css" />
   </head>
-  <body>
+  <body data-enabled="true">
     <main>
       <header>
         <img src="/icon-32.png" alt="" width="20" height="20" />
         <h1 data-i18n="popup_title"></h1>
+        <span class="version" id="version"></span>
       </header>
 
       <section class="row">
         <label class="switch">
           <input type="checkbox" id="enabled" />
-          <span class="slider"></span>
+          <span class="slider" aria-hidden="true"></span>
           <span class="switch-label">
             <span data-i18n="popup_enabled" class="when-on"></span>
             <span data-i18n="popup_disabled" class="when-off"></span>
@@ -24,7 +25,12 @@
         </label>
       </section>
 
-      <section class="row">
+      <section class="row site">
+        <span class="site-host" id="site-host"></span>
+        <button id="toggle-domain" class="ghost small" type="button"></button>
+      </section>
+
+      <section class="stack">
         <label for="variant" data-i18n="variant_label"></label>
         <select id="variant">
           <option value="auto" data-i18n="variant_auto"></option>
@@ -33,20 +39,33 @@
           <option value="ca-ES-balear" data-i18n="variant_balear"></option>
           <option value="es" data-i18n="variant_castella"></option>
         </select>
+        <p class="help" data-i18n="variant_help"></p>
+      </section>
+
+      <section class="toggles">
+        <label class="check">
+          <input type="checkbox" id="picky" />
+          <span>
+            <span data-i18n="popup_picky"></span>
+            <small data-i18n="popup_picky_help"></small>
+          </span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="other-languages" />
+          <span data-i18n="popup_other_languages"></span>
+        </label>
       </section>
 
       <section class="row">
-        <button id="disable-domain" class="ghost" data-i18n="popup_toggle_domain"></button>
+        <button id="open-web" class="ghost" type="button" data-i18n="popup_open_corrector_web"></button>
       </section>
 
-      <section class="row">
-        <button id="open-web" class="ghost" data-i18n="popup_open_corrector_web"></button>
-      </section>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
 
       <footer>
         <a href="#" id="open-options" data-i18n="popup_open_options"></a>
         <span aria-hidden="true">·</span>
-        <a href="#" id="donate" data-i18n="popup_donate" target="_blank" rel="noopener"></a>
+        <a href="https://github.com/humbertblanco/correctorcatala" target="_blank" rel="noopener" data-i18n="popup_source"></a>
       </footer>
     </main>
     <script type="module" src="./main.ts"></script>

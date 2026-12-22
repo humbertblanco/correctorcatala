@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectVariant } from './dialect-detect';
+import { detectLanguage, detectVariant } from './dialect-detect';
 
 // Each case: a sample text long enough to trip the heuristic, with the variant
 // we expect detectVariant() to produce. Keep these grounded in real-world
@@ -166,4 +166,76 @@ describe('detectVariant', () => {
       ca: expect.any(Number),
     });
   });
+});
+
+describe('detectLanguage', () => {
+  const cases: Array<{ name: string; text: string; lang: string; variant?: string }> = [
+    {
+      name: 'accented function words count (no ASCII \\b bug)',
+      text: 'Però és clar que està bé, perquè només ho volia saber. Què en penses?',
+      lang: 'ca',
+      variant: 'ca-ES',
+    },
+    {
+      name: 'central text full of reflexive "es" is not Balearic',
+      text:
+        "Es diu que es fa tard. Es pot fer demà, però es va decidir que es trobaria una solució abans que es tanqui l'oficina.",
+      lang: 'ca',
+      variant: 'ca-ES',
+    },
+    {
+      name: 'Catalan with typical typos stays Catalan',
+      text: 'Aixo es una prova amb algunes errades. Els nens van anar a la escola i hi han molts problemes.',
+      lang: 'ca',
+    },
+    {
+      name: 'informal chat Catalan',
+      text: "Bon dia! Avui no puc venir, ens veiem demà a la tarda si et va bé. Moltes gràcies per tot",
+      lang: 'ca',
+    },
+    {
+      name: 'Spanish with ¿ and accented question words',
+      text: '¿Qué tal estás? Aquí todo bien, gracias. Mañana te llamo para hablar del proyecto.',
+      lang: 'es',
+    },
+    {
+      name: 'English e-mail',
+      text: "Hi John, thanks for your message. I'm afraid I can't make it to the meeting, but I will send you the notes.",
+      lang: 'en',
+    },
+    {
+      name: 'French paragraph',
+      text: "Bonjour à tous, je vous écris pour vous dire que la réunion est reportée. C'est très important pour nous.",
+      lang: 'fr',
+    },
+    {
+      name: 'Italian paragraph',
+      text: 'Ciao a tutti, questo è un messaggio per dire che la riunione non è più oggi. Grazie molto per la pazienza.',
+      lang: 'it',
+    },
+    {
+      name: 'URLs and mentions do not drive detection',
+      text: 'Mira això: https://www.example.com/the-best-of-the-web-in-english @johnsmith és el que et deia ahir.',
+      lang: 'ca',
+    },
+    {
+      name: 'short text is unknown',
+      text: 'Bon dia',
+      lang: 'unknown',
+    },
+    {
+      name: 'Valencian subjunctives',
+      text: "Vull que siga dijous i que puga vindre tota la família, encara que no tinga temps de preparar res.",
+      lang: 'ca',
+      variant: 'ca-ES-valencia',
+    },
+  ];
+
+  for (const c of cases) {
+    it(c.name, () => {
+      const g = detectLanguage(c.text);
+      expect(g.lang, JSON.stringify(g.scores)).toBe(c.lang);
+      if (c.variant) expect(g.caVariant, JSON.stringify(g.scores)).toBe(c.variant);
+    });
+  }
 });

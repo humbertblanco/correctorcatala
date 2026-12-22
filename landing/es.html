@@ -3,30 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Corrector Català — corrección ortográfica y gramatical libre</title>
-<meta name="description" content="Sustituto gratuito y autoalojado de la extensión de LanguageTool: corrección ortográfica y gramatical en catalán (estándar, valenciano, balear) y castellano. Código abierto AGPLv3.">
-<meta property="og:title" content="Corrector Català">
-<meta property="og:description" content="Corrección ortográfica y gramatical, libre y sin suscripciones, en tu navegador.">
+<title>Corrector Català — corrector ortográfico y gramatical libre para el navegador</title>
+<meta name="description" content="Corrector ortográfico y gramatical libre para Chrome, Edge y Brave: catalán (central, valenciano, balear) y castellano. Gratuito, sin suscripciones ni rastreadores.">
+<link rel="canonical" href="https://corrector.damosenelblanco.com/es.html">
+<link rel="alternate" hreflang="ca" href="https://corrector.damosenelblanco.com/">
+<link rel="alternate" hreflang="es" href="https://corrector.damosenelblanco.com/es.html">
+<link rel="alternate" hreflang="x-default" href="https://corrector.damosenelblanco.com/">
+<meta property="og:site_name" content="Corrector Català">
+<meta property="og:title" content="Corrector Català — corrector libre para el navegador">
+<meta property="og:description" content="Ortografía, gramática y estilo en catalán y castellano, en cualquier web. Gratuito, de código abierto y sin rastreadores.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://corrector.damosenelblanco.com/es.html">
 <meta property="og:image" content="https://corrector.damosenelblanco.com/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Corrector Català: corrección ortográfica y gramatical libre">
 <meta property="og:locale" content="es_ES">
 <meta property="og:locale:alternate" content="ca_ES">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Corrector Català — corrector libre para el navegador">
+<meta name="twitter:description" content="Ortografía, gramática y estilo en catalán y castellano, en cualquier web. Gratuito, de código abierto y sin rastreadores.">
 <meta name="twitter:image" content="https://corrector.damosenelblanco.com/og-image.png">
-<meta name="twitter:title" content="Corrector Català">
-<meta name="twitter:description" content="Corrección ortográfica y gramatical, libre y sin suscripciones, en tu navegador.">
-<meta name="theme-color" content="#c8102e">
+<meta name="twitter:image:alt" content="Corrector Català: corrección ortográfica y gramatical libre">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#c8102e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="alternate" hreflang="ca" href="https://corrector.damosenelblanco.com/">
-<link rel="alternate" hreflang="es" href="https://corrector.damosenelblanco.com/es.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Corrector Català",
+  "description": "Extensión de navegador libre y gratuita que corrige la ortografía, la gramática y el estilo en catalán (central, valenciano y balear) y castellano, con el motor LanguageTool en un servidor propio.",
+  "url": "https://corrector.damosenelblanco.com/es.html",
+  "downloadUrl": "https://corrector.damosenelblanco.com/extension.zip",
+  "softwareVersion": "0.3.0",
+  "operatingSystem": "Chrome, Edge, Brave",
+  "applicationCategory": "BrowserApplication",
+  "applicationSubCategory": "UtilitiesApplication",
+  "inLanguage": ["ca", "es"],
+  "isAccessibleForFree": true,
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "image": "https://corrector.damosenelblanco.com/og-image.png",
+  "sameAs": "https://github.com/humbertblanco/correctorcatala",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+  "publisher": { "@type": "Organization", "name": "Damos en el Blanco", "url": "https://damosenelblanco.com" }
+}
+</script>
 <style>
 :root {
-  --red: #c8102e;
-  --red-dark: #a30d24;
-  --red-soft: #fae6e8;
+  color-scheme: light dark;
+  --accent: #c8102e;
+  --accent-hover: #a30d24;
+  --accent-text: #c8102e;
+  --accent-soft: #fae6e8;
   --bg: #fbfaf6;
   --paper: #ffffff;
   --paper-warm: #fefdf9;
@@ -38,570 +68,1167 @@
   --code-bg: #f0ede5;
   --pre-bg: #1a1a1a;
   --pre-ink: #f5f5f5;
+  --sev-spelling: #d0182f;
+  --sev-grammar: #d97706;
+  --sev-style: #2f6fdb;
+  --sev-spelling-soft: rgba(208, 24, 47, 0.13);
+  --sev-grammar-soft: rgba(217, 119, 6, 0.16);
+  --sev-style-soft: rgba(47, 111, 219, 0.13);
+  --shadow: 0 14px 36px rgba(26, 26, 26, 0.14), 0 2px 6px rgba(26, 26, 26, 0.06);
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --red: #e1364f;
-    --red-dark: #c8102e;
-    --red-soft: rgba(225, 54, 79, 0.14);
+    --accent: #d42a43;
+    --accent-hover: #b8132c;
+    --accent-text: #ff7a8c;
+    --accent-soft: rgba(255, 122, 140, 0.13);
     --bg: #16181d;
     --paper: #1f2128;
     --paper-warm: #232631;
     --ink: #ebe7df;
     --ink-soft: #c0bdb6;
-    --muted: #8a8780;
+    --muted: #9c9890;
     --line: #2c2f37;
     --line-strong: #3a3d46;
     --code-bg: #2a2d34;
     --pre-bg: #0e1014;
     --pre-ink: #e8e6e0;
+    --sev-spelling: #ff5c70;
+    --sev-grammar: #f59e0b;
+    --sev-style: #6f9dff;
+    --sev-spelling-soft: rgba(255, 92, 112, 0.18);
+    --sev-grammar-soft: rgba(245, 158, 11, 0.18);
+    --sev-style-soft: rgba(111, 157, 255, 0.18);
+    --shadow: 0 14px 36px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
   }
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', system-ui, sans-serif;
+  font-family: var(--font);
   font-size: 16px;
   line-height: 1.6;
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
-main { max-width: 780px; margin: 0 auto; padding: 56px 24px 80px; }
+.icons { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ico { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.2em; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip {
+  position: absolute; left: 12px; top: -60px; z-index: 100;
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px;
+  font-weight: 600; text-decoration: none;
+}
+.skip:focus { top: 12px; color: var(--bg); }
+:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+main:focus { outline: none; }
+
+a { color: var(--accent-text); text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
+a:hover { color: var(--accent-hover); }
+@media (prefers-color-scheme: dark) { a:hover { color: #ffa3af; } }
+
+.wrap { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+.topbar { border-bottom: 1px solid var(--line); }
+.topbar .wrap { display: flex; align-items: center; gap: 16px; min-height: 60px; flex-wrap: wrap; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 750; font-size: 16px; text-decoration: none; letter-spacing: -0.01em; }
+.brand svg { width: 28px; height: 28px; border-radius: 7px; }
+.brand:hover { color: var(--ink); }
+.topnav { display: flex; gap: 4px 18px; margin-left: auto; font-size: 14.5px; }
+.topnav a { color: var(--ink-soft); text-decoration: none; font-weight: 500; }
+.topnav a:hover { color: var(--accent-text); }
+.lang-toggle { display: inline-flex; font-size: 13px; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
+.lang-toggle a { padding: 5px 11px; color: var(--muted); text-decoration: none; font-weight: 500; }
+.lang-toggle a[aria-current="page"] { background: var(--ink); color: var(--bg); }
+.lang-toggle a:not([aria-current]):hover { background: var(--paper); color: var(--ink); }
+@media (max-width: 640px) { .topnav { display: none; } .lang-toggle { margin-left: auto; } }
+
+main { display: block; }
 h1, h2, h3 { line-height: 1.18; letter-spacing: -0.015em; }
 h1 { font-size: clamp(40px, 7vw, 64px); margin: 0 0 16px; font-weight: 800; }
-h2 { font-size: 30px; margin: 64px 0 18px; font-weight: 700; }
-h3 { font-size: 18px; margin: 0 0 8px; font-weight: 600; }
+h2 { font-size: clamp(26px, 3.6vw, 32px); margin: 0 0 14px; font-weight: 750; }
+h3 { font-size: 17px; margin: 0 0 6px; font-weight: 650; }
 p { margin: 0 0 14px; }
-
-.wave {
-  text-decoration: underline wavy var(--red) 3px;
-  text-decoration-skip-ink: none;
-  text-underline-offset: 10px;
-}
-
-.lead {
-  font-size: clamp(18px, 2.4vw, 22px);
-  color: var(--ink-soft);
-  margin: 0 0 12px;
-  line-height: 1.45;
-}
-.pitch { color: var(--muted); margin: 0 0 36px; }
+section { padding-top: 72px; }
 .muted { color: var(--muted); }
+.intro { color: var(--ink-soft); max-width: 62ch; }
 
-.cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 28px 0 8px; }
+.wave { text-decoration: underline wavy var(--accent) 3px; text-decoration-skip-ink: none; text-underline-offset: 10px; }
+
+/* Hero */
+.hero { display: grid; gap: 36px; padding-top: 56px; align-items: center; }
+@media (min-width: 820px) { .hero { grid-template-columns: 1.15fr 0.85fr; } }
+.eyebrow { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); margin: 0 0 18px; }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; font-size: 12.5px; letter-spacing: 0.02em; }
+.lead { font-size: clamp(18px, 2.4vw, 22px); color: var(--ink-soft); margin: 0 0 12px; line-height: 1.45; }
+.pitch { color: var(--muted); margin: 0; }
+.cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 28px 0 18px; }
+.trust { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; padding: 0; margin: 0; font-size: 14px; color: var(--ink-soft); }
+.trust li { display: inline-flex; align-items: center; gap: 6px; }
+.trust .ico { color: var(--accent-text); }
+
 .btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 13px 22px;
-  font-weight: 600; font-size: 15px;
-  text-decoration: none;
-  border-radius: 8px;
-  border: 2px solid transparent;
-  cursor: pointer;
-  transition: 0.15s;
-  font-family: inherit;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px 20px; font: 600 15px/1.2 var(--font);
+  text-decoration: none; border-radius: 8px; border: 2px solid transparent; cursor: pointer;
+  transition: background-color .15s, border-color .15s, color .15s;
 }
-.btn-primary { background: var(--red); color: white; border-color: var(--red); }
-.btn-primary:hover { background: var(--red-dark); border-color: var(--red-dark); }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
 .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
-.btn-ghost:hover { border-color: var(--red); color: var(--red); }
-.btn-download { font-size: 17px; padding: 16px 26px; }
-.btn-download::before { content: "⬇"; font-size: 1.1em; }
+.btn-ghost:hover { border-color: var(--accent-text); color: var(--accent-text); }
+.btn-lg { font-size: 17px; padding: 15px 24px; }
 
-section { margin-top: 64px; }
+.mock { position: relative; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 16px 18px 20px; font-size: 15px; }
+.mock-bar { display: flex; gap: 6px; margin-bottom: 14px; }
+.mock-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--line-strong); }
+.mock p { margin: 0 0 6px; line-height: 1.7; color: var(--ink); }
+.mock .u { text-decoration: underline wavy 1.5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+.mock-card { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--paper-warm); font-size: 13.5px; }
+.mock-card strong { display: inline-block; margin-top: 6px; background: var(--accent); color: #fff; border-radius: 5px; padding: 1px 9px; font-weight: 600; }
 
-.label {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-bottom: 6px;
-}
+.u-spelling { text-decoration-color: var(--sev-spelling) !important; }
+.u-grammar { text-decoration-color: var(--sev-grammar) !important; }
+.u-style { text-decoration-color: var(--sev-style) !important; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.d-spelling { background: var(--sev-spelling); }
+.d-grammar { background: var(--sev-grammar); }
+.d-style { background: var(--sev-style); }
 
-.demo {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 18px;
-  margin-top: 8px;
-}
-@media (min-width: 760px) {
-  .demo { grid-template-columns: 1fr 1fr; }
-}
-
-#demo-text {
-  width: 100%;
-  min-height: 140px;
-  padding: 14px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 8px;
-  background: var(--paper);
-  font-family: inherit;
-  font-size: 15px;
-  line-height: 1.55;
-  resize: vertical;
-  color: var(--ink);
-}
-#demo-text:focus {
-  outline: none;
-  border-color: var(--red);
-  box-shadow: 0 0 0 3px var(--red-soft);
-}
-
+/* Demo */
+.demo { position: relative; margin-top: 22px; }
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 10px; font-size: 14px; }
+.field { display: inline-flex; align-items: center; gap: 8px; }
+.field label { font-weight: 600; color: var(--ink-soft); }
 #demo-variant {
-  display: block;
-  margin-top: 10px;
-  padding: 8px 12px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--paper);
-  font-family: inherit;
-  font-size: 14px;
-  cursor: pointer;
+  padding: 7px 10px; border: 1.5px solid var(--line-strong); border-radius: 7px;
+  background: var(--paper); color: var(--ink); font: 14px var(--font); cursor: pointer;
 }
+.check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; color: var(--ink-soft); font-weight: 600; }
+.check input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.legend { display: flex; gap: 14px; margin-left: auto; color: var(--muted); font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
 
-.result-box {
-  min-height: 140px;
-  padding: 14px;
-  border: 1.5px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper-warm);
-  font-family: inherit;
-  font-size: 15px;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  line-height: 1.7;
-  color: var(--ink);
+.editor { position: relative; background: var(--paper); border-radius: 10px; }
+.ed {
+  margin: 0; border: 1.5px solid var(--line-strong); border-radius: 10px; padding: 14px 16px;
+  font: 400 16px/1.65 var(--font); letter-spacing: normal; word-spacing: normal; text-align: start;
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; tab-size: 4; text-transform: none; text-indent: 0;
 }
-.result-box .mark {
-  text-decoration: underline wavy var(--red) 2.5px;
-  text-decoration-skip-ink: none;
-  text-underline-offset: 3px;
-  cursor: pointer;
-  border-radius: 2px;
-  transition: background 0.1s;
+.backdrop { position: absolute; inset: 0; overflow: hidden; color: transparent; pointer-events: none; border-color: transparent; z-index: 0; }
+.backdrop mark {
+  color: transparent; background: transparent; border-radius: 3px;
+  text-decoration-line: underline; text-decoration-style: wavy; text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px; text-decoration-skip-ink: none;
 }
-.result-box .mark:hover { background: var(--red-soft); }
-.result-box .mark.active { background: var(--red-soft); }
+.backdrop mark.u-spelling.is-active { background: var(--sev-spelling-soft); }
+.backdrop mark.u-grammar.is-active { background: var(--sev-grammar-soft); }
+.backdrop mark.u-style.is-active { background: var(--sev-style-soft); }
+#demo-text {
+  position: relative; z-index: 1; display: block; width: 100%;
+  min-height: 190px; max-height: min(65vh, 560px); resize: none; overflow-y: auto;
+  background: transparent; color: var(--ink); caret-color: var(--ink);
+  transition: border-color .15s, box-shadow .15s;
+}
+#demo-text:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
 
-.status { font-size: 14px; margin-top: 12px; color: var(--muted); }
-.status .count { color: var(--ink); font-weight: 600; }
+.demo-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; min-height: 34px; font-size: 14.5px; }
+.status { margin: 0; color: var(--ink-soft); }
+.status strong { color: var(--ink); }
+.status .sep { color: var(--muted); margin: 0 6px; }
+.status .dot { margin-right: 5px; }
+.status .cnt { white-space: nowrap; }
+.is-checking .status::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%;
+  background: var(--accent-text); vertical-align: 1px; animation: pulse 1s ease-in-out infinite alternate;
+}
+@keyframes pulse { from { opacity: .25; } to { opacity: 1; } }
+.countdown { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); background: var(--code-bg); border-radius: 6px; padding: 1px 8px; }
+.btn-sm { padding: 6px 12px; font-size: 14px; border-radius: 7px; }
+.lang-badge { margin-left: auto; font-size: 13px; color: var(--muted); background: var(--code-bg); border-radius: 999px; padding: 3px 11px; }
 
-.match-list {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0 0;
-  font-size: 14px;
+.match-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.mi {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; align-items: baseline;
+  width: 100%; text-align: left; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--paper); color: var(--ink); font: 14.5px/1.45 var(--font); cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
 }
-.match-list li {
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--paper);
-  margin-bottom: 8px;
-  transition: border-color 0.15s;
-}
-.match-list li.active { border-color: var(--red); box-shadow: 0 0 0 2px var(--red-soft); }
-.match-list .word {
-  color: var(--red);
-  font-weight: 700;
-  margin-right: 6px;
-}
-.match-list .desc { color: var(--ink-soft); }
-.repl-row { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
-.repl-btn {
-  display: inline-block;
-  padding: 3px 10px;
-  background: var(--red);
-  color: white;
-  border: none;
-  border-radius: 4px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.repl-btn:hover { background: var(--red-dark); }
-.no-replacements { color: var(--muted); font-style: italic; font-size: 12.5px; margin-top: 6px; }
+.mi:hover { border-color: var(--line-strong); }
+.mi.is-active { border-color: var(--accent-text); box-shadow: 0 0 0 2px var(--accent-soft); }
+.mi .dot { align-self: center; }
+.mi-word { font-weight: 700; overflow-wrap: anywhere; }
+.mi-rep { font-weight: 600; color: var(--ink-soft); }
+.mi-msg { grid-column: 2; color: var(--ink-soft); font-size: 13.5px; }
 
-.cards {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
-  margin-top: 8px;
+.pop {
+  position: absolute; z-index: 20; width: min(360px, 100%);
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 12px;
+  box-shadow: var(--shadow); padding: 12px 14px 14px; font-size: 14.5px; line-height: 1.5;
 }
-@media (min-width: 720px) { .cards { grid-template-columns: repeat(3, 1fr); } }
-.card {
-  padding: 22px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
-}
-.card h3 { color: var(--red); }
+.pop-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pop-kind { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); }
+.pop-close { margin-left: auto; display: inline-flex; padding: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.pop-close:hover { background: var(--code-bg); color: var(--ink); }
+.pop-msg { margin: 0 0 10px; color: var(--ink); }
+.pop-reps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.rep { padding: 5px 12px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font: 600 14.5px/1.3 var(--font); cursor: pointer; }
+.rep:hover { background: var(--accent-hover); }
+.pop-none { margin: 0 0 10px; color: var(--muted); font-style: italic; font-size: 13.5px; }
+.pop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.linkish { padding: 4px 2px; border: 0; background: none; color: var(--ink-soft); font: 600 14px var(--font); cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.linkish:hover { color: var(--accent-text); }
+.pop-more { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 14px; }
 
-.install { background: var(--paper); padding: 32px; border-radius: 12px; border: 1px solid var(--line); }
-.install h2 { margin-top: 0; }
-.install-cta { margin: 20px 0 28px; }
+/* Content blocks */
+.features { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 22px; }
+@media (min-width: 600px) { .features { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 760px) { .features { grid-template-columns: repeat(3, 1fr); } }
+.feature { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.feature .ico { width: 26px; height: 26px; color: var(--accent-text); margin-bottom: 10px; }
+.feature p { margin: 0; color: var(--ink-soft); font-size: 15px; }
 
-.steps {
-  counter-reset: step;
-  list-style: none;
-  padding: 0;
-  margin: 24px 0 8px;
-}
+.checks { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 10px; }
+.checks li { display: flex; gap: 10px; align-items: flex-start; color: var(--ink-soft); }
+.checks .ico { color: var(--accent-text); margin-top: 3px; }
+
+.install { margin-top: 72px; background: var(--paper); padding: 32px; border-radius: 14px; border: 1px solid var(--line); }
+.install-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 22px 0 8px; }
+.version { font-size: 14px; color: var(--muted); }
+.version strong { color: var(--ink); }
+.steps { counter-reset: step; list-style: none; padding: 0; margin: 24px 0 8px; }
 .steps li {
-  counter-increment: step;
-  padding: 14px 16px 14px 56px;
-  margin-bottom: 8px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  position: relative;
-  font-size: 15px;
+  counter-increment: step; position: relative; padding: 14px 16px 14px 58px; margin-bottom: 8px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 9px; font-size: 15px;
 }
 .steps li::before {
-  content: counter(step);
-  position: absolute;
-  left: 16px;
-  top: 14px;
-  width: 28px;
-  height: 28px;
-  background: var(--red);
-  color: white;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: 700;
+  content: counter(step); position: absolute; left: 16px; top: 13px; width: 28px; height: 28px;
+  background: var(--accent); color: #fff; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700;
 }
+.steps .hint { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.note { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 14px 18px; margin-top: 22px; border-radius: 0 8px 8px 0; font-size: 15px; color: var(--ink); }
+.note h3 { margin-bottom: 6px; }
+.note p:last-child { margin-bottom: 0; }
+.plain-note { margin-top: 18px; font-size: 14.5px; color: var(--ink-soft); }
 
-.note {
-  background: var(--red-soft);
-  border-left: 3px solid var(--red);
-  padding: 12px 16px;
-  margin-top: 24px;
-  border-radius: 0 6px 6px 0;
-  font-size: 14.5px;
-}
-
-code {
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 0.9em;
-  background: var(--code-bg);
-  padding: 2px 6px;
-  border-radius: 3px;
-}
-pre {
-  background: var(--pre-bg);
-  color: var(--pre-ink);
-  padding: 18px 20px;
-  border-radius: 8px;
-  overflow-x: auto;
-  font-size: 13.5px;
-  line-height: 1.55;
-  margin: 16px 0;
-}
+code { font-family: var(--mono); font-size: 0.9em; background: var(--code-bg); padding: 2px 6px; border-radius: 4px; }
+pre { background: var(--pre-bg); color: var(--pre-ink); padding: 18px 20px; border-radius: 9px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 16px 0; }
 pre code { background: transparent; padding: 0; color: inherit; font-size: 1em; }
 
-a { color: var(--red); text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
-a:hover { color: var(--red-dark); }
+footer { margin-top: 96px; padding: 28px 0 56px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.footer-links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; list-style: none; padding: 0; margin: 0; }
+.footer-links a { color: var(--ink-soft); text-decoration: none; }
+.footer-links a:hover { color: var(--accent-text); text-decoration: underline; }
+.agraiments { margin-top: 14px; font-size: 13.5px; }
+.hosted { margin-top: 10px; font-size: 13.5px; }
+.hosted a, .agraiments a { color: var(--ink-soft); }
 
-footer {
-  margin-top: 96px;
-  padding-top: 28px;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
-  color: var(--muted);
+@media (max-width: 560px) {
+  .wrap { padding: 0 18px; }
+  .install { padding: 22px 18px; }
+  .legend { margin-left: 0; width: 100%; }
+  .lang-badge { margin-left: 0; }
 }
-.footer-links { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
-.footer-links a { color: var(--muted); text-decoration: none; }
-.footer-links a:hover { color: var(--red); }
-.footer-sep { color: var(--line-strong); }
-.agraiments { margin-top: 14px; font-size: 13px; line-height: 1.6; }
-.hosted { margin-top: 10px; font-size: 13px; }
-.hosted a { color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-strong); }
-.hosted a:hover { color: var(--red); text-decoration-color: var(--red); }
-
-.lang-toggle {
-  display: inline-flex;
-  gap: 0;
-  font-size: 13px;
-  margin-bottom: 24px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  overflow: hidden;
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
-.lang-toggle a {
-  padding: 5px 12px;
-  color: var(--muted);
-  text-decoration: none;
-  font-weight: 500;
-}
-.lang-toggle a.active {
-  background: var(--ink);
-  color: white;
-}
-.lang-toggle a:not(.active):hover { background: var(--bg); color: var(--ink); }
 </style>
 </head>
 <body>
-<main>
+<svg class="icons" aria-hidden="true" focusable="false">
+  <symbol id="i-logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#c8102e"/><path d="M20.6 9.4a7.6 7.6 0 1 0 0 10.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M6.4 26.4q1.6-1.9 3.2 0t3.2 0 3.2 0 3.2 0 3.2 0 3.2 0" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-waves" viewBox="0 0 24 24"><path d="M3 6q1.5-2 3 0t3 0 3 0 3 0 3 0 3 0M3 12q1.5-2 3 0t3 0 3 0 3 0 3 0 3 0M3 18q1.5-2 3 0t3 0 3 0 3 0 3 0 3 0"/></symbol>
+  <symbol id="i-caret" viewBox="0 0 24 24"><path d="M4 7h9M4 12h6M4 17h10M18 4v16M16 4h4M16 20h4"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8l10-5z"/><path d="m2 12 10 5 10-5M2 16l10 5 10-5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
 
-  <nav class="lang-toggle" aria-label="Idioma de la página">
-    <a href="/" hreflang="ca" lang="ca">Català</a>
-    <a href="/es.html" class="active" hreflang="es" lang="es">Castellano</a>
-  </nav>
+<a class="skip" href="#contenido">Saltar al contenido</a>
 
-  <header class="hero">
-    <h1>Corrector <span class="wave">Català</span></h1>
-    <p class="lead">Corrección ortográfica y gramatical, gratuita y libre, en tu navegador.</p>
-    <p class="pitch">Sustituye la extensión de LanguageTool que pasó a Premium en enero de 2025. Código abierto, sin suscripciones, sin rastreo. Corrige <strong>catalán y castellano</strong>.</p>
-    <div class="cta-row">
-      <a href="#instalar" class="btn btn-primary">Instala la extensión</a>
-      <a href="#prueba" class="btn btn-ghost">Pruébalo aquí ↓</a>
-    </div>
-  </header>
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="/es.html"><svg aria-hidden="true" focusable="false"><use href="#i-logo"/></svg>Corrector Català</a>
+    <nav class="topnav" aria-label="Secciones">
+      <a href="#prueba">Pruébalo</a>
+      <a href="#novedades">Novedades</a>
+      <a href="#privacidad">Privacidad</a>
+      <a href="#instalar">Instalar</a>
+    </nav>
+    <nav class="lang-toggle" aria-label="Idioma de la página">
+      <a href="/" hreflang="ca" lang="ca">Català</a>
+      <a href="/es.html" hreflang="es" lang="es" aria-current="page">Castellano</a>
+    </nav>
+  </div>
+</header>
 
-  <section id="prueba">
-    <h2>Pruébalo ahora mismo</h2>
-    <p class="muted">Escribe o pega un texto con errores. Se comprueba automáticamente tras 0,7 s de inactividad. El mismo motor y las mismas reglas que la extensión.</p>
+<main id="contenido" class="wrap" tabindex="-1">
 
-    <div class="demo">
-      <div>
-        <span class="label">Texto</span>
-        <textarea id="demo-text" spellcheck="false">Esto es una prueva para ver si el corector encuentra errores. La gramatica española tiene muchas reglas, pero con un poco de practica se puede dominar.</textarea>
-        <select id="demo-variant" aria-label="Variante del corrector">
-          <option value="es" selected>Castellano</option>
-          <option value="ca-ES">Catalán (general)</option>
-          <option value="ca-ES-valencia">Valenciano</option>
-          <option value="ca-ES-balear">Balear</option>
-        </select>
+  <div class="hero">
+    <div>
+      <p class="eyebrow"><span class="pill">Nuevo: v0.3.0</span> Extensión para Chrome, Edge y Brave</p>
+      <h1>Corrector <span class="wave" lang="ca">Català</span></h1>
+      <p class="lead">Ortografía, gramática y estilo mientras escribes, en cualquier web. Gratuito, libre y sin suscripciones. Corrige <strong>catalán y castellano</strong>.</p>
+      <p class="pitch">La alternativa libre a la extensión de LanguageTool, que pasó a Premium en enero de 2025: el mismo motor, las reglas de Softcatalà y la comunidad, un servidor propio y ningún rastreador.</p>
+      <div class="cta-row">
+        <a href="#instalar" class="btn btn-primary"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Instala la extensión</a>
+        <a href="#prueba" class="btn btn-ghost">Pruébalo aquí</a>
       </div>
-      <div>
-        <span class="label">Resultado</span>
-        <div id="demo-result" class="result-box" aria-live="polite">Cargando…</div>
-        <div id="demo-status" class="status"></div>
+      <ul class="trust">
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Gratis para siempre</li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Código abierto (AGPLv3)</li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Sin cookies ni analíticas</li>
+      </ul>
+    </div>
+    <div class="mock" aria-hidden="true">
+      <div class="mock-bar"><i></i><i></i><i></i></div>
+      <p><span class="u u-spelling">Prueva</span> de texto: <span class="u u-grammar">habían</span> muchos errores escritos <span class="u u-style">muy muy</span> deprisa.</p>
+      <div class="mock-card">
+        <span class="dot d-spelling"></span> <b>Ortografía</b> · Posible error ortográfico<br>
+        <strong>Prueba</strong>
+      </div>
+    </div>
+  </div>
+
+  <section id="prueba" aria-labelledby="prueba-titulo">
+    <h2 id="prueba-titulo">Pruébalo ahora mismo</h2>
+    <p class="intro" id="demo-help">Escribe o pega un texto: se comprueba solo cuando dejas de escribir. Haz clic en una palabra subrayada, o elige un error de la lista, para ver las sugerencias. Es el mismo motor y las mismas reglas que usa la extensión.</p>
+
+    <div class="demo" id="demo">
+      <div class="demo-bar">
+        <span class="field">
+          <label for="demo-variant">Idioma</label>
+          <select id="demo-variant">
+            <option value="auto" selected>Detección automática</option>
+            <option value="es">Castellano</option>
+            <option value="ca-ES">Catalán (general)</option>
+            <option value="ca-ES-valencia">Valenciano</option>
+            <option value="ca-ES-balear">Balear</option>
+          </select>
+        </span>
+        <label class="check" for="demo-picky"><input type="checkbox" id="demo-picky">Modo exigente</label>
+        <span class="legend" aria-hidden="true">
+          <span><span class="dot d-spelling"></span>Ortografía</span>
+          <span><span class="dot d-grammar"></span>Gramática</span>
+          <span><span class="dot d-style"></span>Estilo</span>
+        </span>
+      </div>
+
+      <label for="demo-text" class="sr-only">Texto para corregir</label>
+      <div class="editor" id="demo-editor">
+        <div class="ed backdrop" id="demo-backdrop" aria-hidden="true"><div id="demo-mirror"></div></div>
+        <textarea id="demo-text" class="ed" spellcheck="false" autocomplete="off" maxlength="20000" aria-describedby="demo-help">Esto es una prueva para ver si el corector encuentra errores. La gramatica española tiene muchas reglas, pero con un poco de practica se puede dominar.</textarea>
+      </div>
+
+      <div class="demo-foot">
+        <p class="status" id="demo-status" role="status" aria-live="polite"></p>
+        <span class="countdown" id="demo-countdown" aria-hidden="true" hidden></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="demo-retry" hidden>Reintentar</button>
+        <span class="lang-badge" id="demo-lang" hidden></span>
+      </div>
+      <noscript><p class="muted">La demo necesita JavaScript para comprobar el texto.</p></noscript>
+
+      <ul class="match-list" id="demo-list" aria-label="Errores encontrados" hidden></ul>
+
+      <div class="pop" id="demo-pop" role="dialog" aria-labelledby="demo-pop-kind" aria-describedby="demo-pop-msg" hidden>
+        <div class="pop-head">
+          <span class="pop-kind" id="demo-pop-kind"></span>
+          <button type="button" class="pop-close" id="demo-pop-close" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+        <p class="pop-msg" id="demo-pop-msg"></p>
+        <div class="pop-reps" id="demo-pop-reps" role="group" aria-label="Sugerencias"></div>
+        <div class="pop-actions">
+          <button type="button" class="linkish" id="demo-pop-ignore">Ignorar</button>
+          <a class="pop-more" id="demo-pop-more" href="#" target="_blank" rel="noopener noreferrer" hidden>Más información<svg class="ico" aria-hidden="true"><use href="#i-ext"/></svg><span class="sr-only"> (se abre en una pestaña nueva)</span></a>
+        </div>
       </div>
     </div>
   </section>
 
-  <section>
-    <h2>Por qué existe</h2>
-    <p>La extensión oficial de <a href="https://languagetool.org">LanguageTool</a> pasó a <strong>Premium-only</strong> en enero de 2025: tras un trial de 14 días, los subrayados desaparecen si no pagas. Para seis millones de usuarios — y prácticamente todos los catalanohablantes que la usaban — fue un golpe duro.</p>
-    <p>Pero el motor es <strong>LGPL</strong> y las reglas catalanas son excelentes — las mantienen <a href="https://softcatala.org">Softcatalà</a> y la comunidad. Este proyecto expone ese motor libre sobre un servidor propio, autoalojable, y le añade una extensión Chrome MV3 nueva, gratuita para siempre.</p>
-  </section>
-
-  <section>
-    <h2>Características</h2>
-    <div class="cards">
-      <div class="card">
-        <h3>Tres variantes del catalán</h3>
-        <p>Estándar, valenciano y balear, con detección automática de la variante a partir del texto.</p>
+  <section id="novedades" aria-labelledby="novedades-titulo">
+    <h2 id="novedades-titulo">Novedades de la versión 0.3</h2>
+    <p class="intro">Una revisión a fondo de la extensión para que funcione bien en los sitios donde escribes de verdad.</p>
+    <div class="features">
+      <div class="feature">
+        <svg class="ico" aria-hidden="true"><use href="#i-waves"/></svg>
+        <h3>Subrayados por colores</h3>
+        <p>Rojo para la ortografía, ámbar para la gramática y azul para el estilo: de un vistazo sabes qué es cada cosa.</p>
       </div>
-      <div class="card">
-        <h3>Castellano también</h3>
-        <p>Muchos catalanes escribimos en ambos idiomas. La extensión lo detecta y corrige automáticamente.</p>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true"><use href="#i-caret"/></svg>
+        <h3>Siguen al texto</h3>
+        <p>Los subrayados se desplazan con el texto mientras escribes, sin esperar a la siguiente comprobación.</p>
       </div>
-      <div class="card">
-        <h3>Privacidad real</h3>
-        <p>El texto solo va al servidor que tú elijas. Sin analíticas, sin cookies, sin rastreadores.</p>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg>
+        <h3>Gmail, WhatsApp Web, Outlook, Slack…</h3>
+        <p>Funciona en editores enriquecidos que usan un bloque por línea, sin falsos errores por líneas pegadas.</p>
+      </div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg>
+        <h3>Iframes y shadow DOM</h3>
+        <p>También dentro de iframes (WordPress clásico, editores TinyMCE de Moodle) y de editores con shadow DOM.</p>
+      </div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg>
+        <h3>Ctrl+Z funciona</h3>
+        <p>Las sustituciones pasan por el sistema de edición del navegador: puedes deshacerlas y el editor no se rompe.</p>
+      </div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg>
+        <h3>Detecta el idioma</h3>
+        <p>Catalán (central, valenciano y balear) y castellano, y opcionalmente inglés, francés y otros idiomas, con el detector de idioma del servidor.</p>
+      </div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>
+        <h3>Modo exigente</h3>
+        <p>Activa las reglas adicionales de LanguageTool cuando quieras un texto bien pulido.</p>
+      </div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true"><use href="#i-off"/></svg>
+        <h3>Desactiva una regla</h3>
+        <p>Si una regla no te convence, la desactivas en todas partes directamente desde la tarjeta de la sugerencia.</p>
+      </div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>
+        <h3>Más rápido y más ligero</h3>
+        <p>Solo se vuelven a comprobar los párrafos que han cambiado, y si el servidor está saturado, la extensión espera y lo vuelve a intentar sola.</p>
       </div>
     </div>
   </section>
 
-  <section id="instalar" class="install">
-    <h2>Instala la extensión</h2>
-    <p class="muted">Aún no está en el Chrome Web Store (en proceso). Mientras la publicamos, instálala manualmente en 5 pasos. <strong>Es totalmente seguro</strong>: el código es abierto y auditable.</p>
+  <section aria-labelledby="porque-titulo">
+    <h2 id="porque-titulo">Por qué existe</h2>
+    <p>La extensión oficial de <a href="https://languagetool.org">LanguageTool</a> pasó a <strong>Premium-only</strong> en enero de 2025: tras un periodo de prueba de 14 días, los subrayados desaparecen si no pagas. Para muchos catalanohablantes que la usaban a diario fue un golpe duro.</p>
+    <p>Pero el motor es <strong>LGPL</strong> y las reglas catalanas son excelentes: las mantienen <a href="https://softcatala.org">Softcatalà</a> y la comunidad. Este proyecto expone ese motor libre en un servidor propio y autoalojable, y le añade una extensión nueva para Chrome (Manifest V3), gratuita para siempre.</p>
+  </section>
+
+  <section id="privacidad" aria-labelledby="privacidad-titulo">
+    <h2 id="privacidad-titulo">Privacidad de verdad</h2>
+    <ul class="checks">
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Solo se envía el texto del campo en el que escribes, y solo cuando escribes en él.</span></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Nunca lee ni envía campos de contraseña, correo, URL, teléfono, números, códigos de un solo uso o tarjetas, ni los campos marcados con <code>spellcheck=false</code>.</span></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Solo se reenvían los párrafos que han cambiado.</span></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Nuestro servidor no guarda los textos. Sin cookies, sin analíticas, sin rastreadores.</span></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Si lo prefieres, puedes usar tu propio servidor: todo el código es abierto.</span></li>
+    </ul>
+    <p><a href="/privacy.es.html">Lee la política de privacidad completa</a></p>
+  </section>
+
+  <section id="instalar" class="install" aria-labelledby="instalar-titulo">
+    <h2 id="instalar-titulo">Instala la extensión</h2>
+    <p class="muted">Todavía no está en la Chrome Web Store: la publicación está pendiente. Mientras tanto, se instala a mano en un par de minutos. El código es abierto y puedes revisarlo en <a href="https://github.com/humbertblanco/correctorcatala">GitHub</a>.</p>
 
     <div class="install-cta">
-      <a href="/extension.zip" class="btn btn-primary btn-download" download>Descarga corrector-catala.zip</a>
+      <a href="/extension.zip" class="btn btn-primary btn-lg" download><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Descarga la extensión (ZIP)</a>
+      <span class="version">Versión <strong>v0.3.0</strong> · Chrome, Edge, Brave y otros navegadores Chromium</span>
     </div>
 
     <ol class="steps">
-      <li><strong>Descomprime</strong> el ZIP en una carpeta donde no la muevas (por ejemplo <code>~/Documentos/corrector-catala/</code>).</li>
-      <li>Abre <code>chrome://extensions/</code> en tu navegador <em>(Chrome, Edge, Brave, Vivaldi…)</em>.</li>
-      <li>Activa <strong>Modo desarrollador</strong> con el interruptor de la esquina superior derecha.</li>
-      <li>Haz clic en <strong>Cargar descomprimida</strong> y selecciona la carpeta que has descomprimido.</li>
-      <li>Fija el icono del corrector a la barra de herramientas haciendo clic en el rompecabezas y el pin.</li>
+      <li><strong>Descomprime el ZIP</strong> en una carpeta que no vayas a mover ni borrar, por ejemplo <code>Documentos/corrector-catala</code>.</li>
+      <li>Abre <code>chrome://extensions</code> en una pestaña nueva.<span class="hint">En Edge es <code>edge://extensions</code> y en Brave, <code>brave://extensions</code>.</span></li>
+      <li>Activa el <strong>Modo de desarrollador</strong> (<em lang="en">Developer mode</em>) con el interruptor de la esquina superior derecha.</li>
+      <li>Haz clic en <strong>Cargar descomprimida</strong> (<em lang="en">Load unpacked</em>) y elige la carpeta que has descomprimido: la que contiene el archivo <code>manifest.json</code>.</li>
+      <li>Fija el icono en la barra de herramientas (pieza de rompecabezas → chincheta) para tener el menú de la extensión siempre a mano.</li>
     </ol>
 
-    <p class="note">La extensión ya apunta por defecto a <code>https://corrector.damosenelblanco.com</code>. Si quieres autoalojar tu propio servidor, cambia la dirección en la página de opciones.</p>
+    <div class="note">
+      <h3>¿Ya tenías una versión anterior?</h3>
+      <p>Las extensiones instaladas de esta forma no se actualizan solas. Descarga el ZIP nuevo, sustituye el contenido de la carpeta antigua por el de la nueva y, en <code>chrome://extensions</code>, pulsa el botón de recarga (↻) de la tarjeta de Corrector Català. Si mantienes la misma carpeta, conservas la configuración y el diccionario personal.</p>
+    </div>
+
+    <p class="plain-note">La extensión usa por defecto el servidor <code>https://corrector.damosenelblanco.com</code>. Si quieres autoalojar uno propio, cambia la dirección en la página de opciones.</p>
   </section>
 
-  <section>
-    <h2>Para desarrolladores</h2>
-    <p>La API es <strong>compatible con la de LanguageTool</strong> (<a href="https://languagetool.org/http-api/">v2/check</a>). Puedes invocarla desde cualquier lenguaje:</p>
-    <pre><code>curl -X POST https://corrector.damosenelblanco.com/v2/check \
+  <section id="api" aria-labelledby="api-titulo">
+    <h2 id="api-titulo">Para desarrolladores</h2>
+    <p>La API es <strong>compatible con la de LanguageTool</strong> (<a href="https://languagetool.org/http-api/">v2/check</a>). Puedes llamarla desde cualquier lenguaje:</p>
+    <pre><code>curl https://corrector.damosenelblanco.com/v2/check \
   --data-urlencode "text=Esto es una prueva" \
   --data-urlencode "language=es"</code></pre>
-    <p>Variantes soportadas: <code>ca-ES</code>, <code>ca-ES-valencia</code>, <code>ca-ES-balear</code>, <code>es</code>. Límite de 30 peticiones/min por IP. Para uso intensivo, <a href="https://github.com/humbertblanco/correctorcatala/blob/main/docs/INSTALL_SERVER.md">aloja tu propio servidor</a> (Docker + nginx, 5 minutos).</p>
+    <p>Idiomas: <code>ca-ES</code>, <code>ca-ES-valencia</code>, <code>ca-ES-balear</code> y <code>es</code>, o bien <code>language=auto</code> con <code>preferredVariants=ca-ES-valencia,en-US</code>. Añade <code>level=picky</code> para el modo exigente. El servicio público limita las peticiones por IP: si recibes un <code>429</code>, espera unos segundos (o el tiempo que indique la cabecera <code>Retry-After</code>). Para un uso intensivo, <a href="https://github.com/humbertblanco/correctorcatala/blob/main/docs/INSTALL_SERVER.md">aloja tu propio servidor</a> (Docker + nginx).</p>
   </section>
-
-  <footer>
-    <div class="footer-links">
-      <a href="https://github.com/humbertblanco/correctorcatala">Código fuente (GitHub)</a>
-      <span class="footer-sep">·</span>
-      <a href="/privacy.es.html">Privacidad</a>
-      <span class="footer-sep">·</span>
-      <a href="https://github.com/humbertblanco/correctorcatala/blob/main/docs/INSTALL_SERVER.md">Autoalojamiento</a>
-      <span class="footer-sep">·</span>
-      <a href="https://liberapay.com/correctorcatala">Donaciones</a>
-    </div>
-    <p class="agraiments">Construido sobre <a href="https://languagetool.org">LanguageTool</a> (LGPL 2.1). Reglas catalanas mantenidas por <a href="https://softcatala.org">Softcatalà</a> y la comunidad. Licencia del proyecto: <a href="https://github.com/humbertblanco/correctorcatala/blob/main/LICENSE">AGPLv3</a>.</p>
-    <p class="hosted">Alojado y mantenido por <a href="https://damosenelblanco.com" target="_blank" rel="noopener">Damos en el Blanco</a> — agencia creativa y tecnológica en Barcelona.</p>
-  </footer>
 
 </main>
 
+<footer>
+  <div class="wrap">
+    <ul class="footer-links">
+      <li><a href="https://github.com/humbertblanco/correctorcatala">Código fuente (GitHub)</a></li>
+      <li><a href="/privacy.es.html">Privacidad</a></li>
+      <li><a href="https://github.com/humbertblanco/correctorcatala/blob/main/docs/INSTALL_SERVER.md">Autoalojamiento</a></li>
+    </ul>
+    <p class="agraiments">Construido sobre <a href="https://languagetool.org">LanguageTool</a> (LGPL 2.1). Reglas catalanas mantenidas por <a href="https://softcatala.org">Softcatalà</a> y la comunidad. Licencia del proyecto: <a href="https://github.com/humbertblanco/correctorcatala/blob/main/LICENSE">AGPLv3</a>.</p>
+    <p class="hosted">Alojado y mantenido por <a href="https://damosenelblanco.com" target="_blank" rel="noopener">Damos en el Blanco</a>, agencia creativa y tecnológica de Barcelona.</p>
+  </div>
+</footer>
+
 <script>
-const $ = id => document.getElementById(id);
-const ta = $('demo-text');
-const sel = $('demo-variant');
-const out = $('demo-result');
-const status = $('demo-status');
+(function () {
+'use strict';
 
-// Prefill from ?text= URL parameter (used by the extension's "Obre text al
-// corrector web" button to deep-link the user's selection).
-const _params = new URLSearchParams(location.search);
-const _prefill = _params.get('text');
-if (_prefill) {
-  ta.value = _prefill.slice(0, 5000);
-  setTimeout(() => $('prueba')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+/* ---- Page strings: the only part of this script that differs between index.html and es.html ---- */
+var T = {
+  shortFallback: 'es',
+  sev: { spelling: 'Ortografía', grammar: 'Gramática', style: 'Estilo' },
+  sevCount: { spelling: 'de ortografía', grammar: 'de gramática', style: 'de estilo' },
+  count: function (n) { return n === 1 ? '1 error' : n + ' errores'; },
+  none: 'No se han encontrado errores. ¡Buen trabajo!',
+  empty: 'Escribe o pega un texto para empezar.',
+  checking: 'Comprobando…',
+  busy: 'El servidor está muy ocupado. Lo volveremos a intentar automáticamente en unos segundos.',
+  busyAgain: 'El servidor sigue ocupado. Vuelve a intentarlo dentro de un rato.',
+  timeout: 'El servidor tarda demasiado en responder.',
+  network: 'No hemos podido conectar con el servidor. Comprueba la conexión.',
+  tooLong: 'El texto es demasiado largo para la demo. Prueba con un fragmento más corto.',
+  http: function (c) { return 'El servidor ha devuelto un error (' + c + ').'; },
+  bad: 'La respuesta del servidor no es válida.',
+  remove: '(eliminar)',
+  replaceWith: function (v) { return 'Sustituir por «' + v + '»'; },
+  noReps: 'Sin sugerencias automáticas.',
+  showMore: function (n) { return n === 1 ? 'Mostrar 1 más' : 'Mostrar ' + n + ' más'; },
+  checkedAs: function (n) { return 'Revisado como ' + n; },
+  confidence: function (p) { return p + ' % de confianza'; },
+  langNames: {
+    'ca': 'catalán', 'ca-ES': 'catalán', 'ca-ES-valencia': 'valenciano', 'ca-ES-balear': 'balear',
+    'es': 'castellano', 'es-ES': 'castellano', 'en': 'inglés', 'en-US': 'inglés (EE. UU.)', 'en-GB': 'inglés (RU)',
+    'fr': 'francés', 'fr-FR': 'francés', 'it': 'italiano', 'pt-PT': 'portugués', 'pt-BR': 'portugués (Brasil)',
+    'de-DE': 'alemán', 'gl-ES': 'gallego', 'oc-FR': 'occitano', 'nl': 'neerlandés'
+  }
+};
+
+/* ---- Shared demo code: keep byte-identical in index.html and es.html ---- */
+var API = '/v2/check';
+var DEBOUNCE_MS = 600;
+var TIMEOUT_MS = 15000;
+var DEFAULT_RETRY_AFTER = 10;
+var DEEPLINK_MAX = 5000;
+var MIN_CHARS = 3;
+var SHORT_TEXT = 40;
+
+var $ = function (id) { return document.getElementById(id); };
+var ta = $('demo-text'), mirror = $('demo-mirror'), backdrop = $('demo-backdrop');
+var demo = $('demo'), editor = $('demo-editor'), sel = $('demo-variant'), picky = $('demo-picky');
+var statusEl = $('demo-status'), countdownEl = $('demo-countdown'), retryBtn = $('demo-retry');
+var langEl = $('demo-lang'), list = $('demo-list');
+var pop = $('demo-pop'), popKind = $('demo-pop-kind'), popMsg = $('demo-pop-msg'), popReps = $('demo-pop-reps');
+var popIgnore = $('demo-pop-ignore'), popMore = $('demo-pop-more'), popClose = $('demo-pop-close');
+if (!ta || !mirror || !pop) return;
+
+var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+/* ---------- Regex helpers (Unicode-aware; old engines fall back gracefully) ---------- */
+function mk(src, flags) { try { return new RegExp(src, flags); } catch (e) { return null; } }
+var LB = '(?<![\\p{L}\\p{N}])', LA = '(?![\\p{L}\\p{N}])';
+function words(alts) {
+  return mk(LB + '(?:' + alts + ')' + LA, 'giu') || mk('(?:^|[^\\p{L}\\p{N}])(?:' + alts + ')' + LA, 'giu');
+}
+var WORD_CH = mk("[\\p{L}\\p{N}·'’-]", 'u') || /[A-Za-zÀ-ÿ0-9·'’-]/;
+
+var VA = [
+  [words('hui|eixe|eixa|eixos|eixes|xiquet|xiqueta|xiquets|xiquetes|xicotet|xicoteta|meua|teua|seua|meues|teues|seues|mosatros|nosatres|vosatres'), 2],
+  [words('vore|huit|deneu|sancer|sancera|este|estos|estes'), 1]
+];
+var BA = [
+  [words('noltros|voltros|vatros|atlot|atlota|atlots|atlotes'), 3],
+  [words('idò|qualcun|qualcuna|endemés'), 2],
+  [words('mos\\s+(?:diu|diuen|fa|fan|ha|han|va|van|deia|deien)'), 2],
+  [words('ses\\s+\\p{L}{3,}'), 1]
+];
+var ES = [
+  [mk('[ñ¿¡]', 'gi'), 3],
+  [words('muy|hay|está|están|estoy|qué|cómo|cuándo|dónde|también|porque|esto|eso|tiene|tengo|hacer|soy|las|con|nosotros|usted|ustedes|gracias|y'), 2],
+  [mk('\\p{L}+ción' + LA, 'giu'), 2]
+];
+var CA = [
+  [mk('[àèòïç]|l·l', 'gi'), 3],
+  [mk(LB + "[ldmnst]['’](?=\\p{L})", 'giu') || mk("[ldmnst]['’](?=\\p{L})", 'giu'), 2],
+  [words('amb|però|perquè|això|allò|també|només|és|són|molt|molta|molts|moltes|els|què|i|hi|ho|aquest|aquesta|nosaltres|vosaltres|jo|dia|gràcies'), 2]
+];
+function score(text, markers) {
+  var s = 0;
+  for (var i = 0; i < markers.length; i++) {
+    var re = markers[i][0];
+    if (!re) continue;
+    var found = text.match(re);
+    if (found) s += found.length * markers[i][1];
+  }
+  return s;
+}
+function caVariant(text) {
+  var va = score(text, VA), ba = score(text, BA);
+  if (va >= 2 && va > ba) return 'ca-ES-valencia';
+  if (ba >= 2 && ba > va) return 'ca-ES-balear';
+  return 'ca-ES';
+}
+function shortLang(text) {
+  var es = score(text, ES), ca = score(text, CA);
+  if (es > ca) return 'es';
+  if (ca > es) return caVariant(text);
+  return T.shortFallback === 'es' ? 'es' : caVariant(text);
 }
 
-let timer = 0;
-let lastReq = 0;
-let currentMatches = [];
-
-const escapeMap = { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' };
-const escape = s => s.replace(/[<>&"]/g, c => escapeMap[c]);
-
-async function check() {
-  const text = ta.value;
-  if (text.trim().length < 4) {
-    out.innerHTML = '<span class="muted">Escribe algo…</span>';
-    status.textContent = '';
-    currentMatches = [];
-    return;
-  }
-  const reqId = ++lastReq;
-  status.textContent = 'Comprobando…';
-
-  const body = new URLSearchParams();
-  body.set('text', text);
-  body.set('language', sel.value);
-
-  let resp;
-  try {
-    resp = await fetch('/v2/check', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body
-    });
-  } catch (err) {
-    if (reqId === lastReq) status.textContent = 'Error de red: ' + err.message;
-    return;
-  }
-  if (reqId !== lastReq) return;
-  if (resp.status === 429) {
-    status.textContent = 'Demasiadas peticiones. Inténtalo de nuevo en un momento.';
-    return;
-  }
-  if (!resp.ok) {
-    status.textContent = 'Error HTTP ' + resp.status;
-    return;
-  }
-  const data = await resp.json();
-  if (reqId !== lastReq) return;
-  render(text, data.matches || []);
+/* ---------- Matches ---------- */
+var GRAMMAR_CATS = { GRAMMAR: 1, CONFUSIONS: 1, CONFUSED_WORDS: 1, DIACRITICS: 1, APOSTROPHATION: 1, VERBS: 1,
+  PREPOSITIONS: 1, CASING: 1, PUNCTUATION: 1, SEMANTICS: 1, COMPOUNDING: 1 };
+var SEV_RANK = { spelling: 0, grammar: 1, style: 2 };
+function severityOf(m) {
+  var r = m.rule || {}, cat = (r.category && r.category.id) || '', issue = r.issueType || '', id = r.id || '';
+  if (cat === 'TYPOS' || issue === 'misspelling' || id.indexOf('MORFOLOGIK') !== -1) return 'spelling';
+  if (GRAMMAR_CATS[cat] || issue === 'grammar') return 'grammar';
+  return 'style';
 }
-
-function render(text, matches) {
-  if (matches.length === 0) {
-    out.innerHTML = '<span class="muted">✓ Sin errores detectados.</span>';
-    status.textContent = '';
-    currentMatches = [];
-    return;
+function safeUrl(u) { return typeof u === 'string' && /^https?:\/\//i.test(u) ? u : ''; }
+function deoverlap(arr, textLen) {
+  var sorted = arr.filter(function (m) { return m.length > 0 && m.offset >= 0 && m.offset + m.length <= textLen; })
+    .sort(function (a, b) { return a.offset - b.offset || SEV_RANK[a.sev] - SEV_RANK[b.sev] || a.length - b.length; });
+  var out = [], lastEnd = -1;
+  for (var i = 0; i < sorted.length; i++) {
+    if (sorted[i].offset >= lastEnd) { out.push(sorted[i]); lastEnd = sorted[i].offset + sorted[i].length; }
   }
-
-  const sorted = [...matches].sort((a, b) => a.offset - b.offset || b.length - a.length);
-  const filtered = [];
-  let lastEnd = -1;
-  for (const m of sorted) {
-    if (m.offset >= lastEnd) {
-      filtered.push(m);
-      lastEnd = m.offset + m.length;
+  return out;
+}
+function isWordChar(code) { return !isNaN(code) && WORD_CH.test(String.fromCharCode(code)); }
+/* Shift matches from oldText to newText so underlines follow the edit (port of the extension's shiftMatches). */
+function shiftMatches(oldText, newText, arr) {
+  if (oldText === newText || !arr.length) return arr;
+  var minLen = Math.min(oldText.length, newText.length), prefix = 0, suffix = 0;
+  while (prefix < minLen && oldText.charCodeAt(prefix) === newText.charCodeAt(prefix)) prefix++;
+  while (suffix < minLen - prefix &&
+    oldText.charCodeAt(oldText.length - 1 - suffix) === newText.charCodeAt(newText.length - 1 - suffix)) suffix++;
+  var oldEditEnd = oldText.length - suffix, newEditEnd = newText.length - suffix, delta = newText.length - oldText.length;
+  var touchesStart = (prefix < newEditEnd && isWordChar(newText.charCodeAt(prefix))) ||
+    (prefix < oldEditEnd && isWordChar(oldText.charCodeAt(prefix)));
+  var touchesEnd = (newEditEnd > prefix && isWordChar(newText.charCodeAt(newEditEnd - 1))) ||
+    (oldEditEnd > prefix && isWordChar(oldText.charCodeAt(oldEditEnd - 1)));
+  var out = [];
+  for (var i = 0; i < arr.length; i++) {
+    var m = arr[i], end = m.offset + m.length;
+    if (end <= prefix) {
+      if (end === prefix && touchesStart) continue;
+      out.push(m);
+    } else if (m.offset >= oldEditEnd) {
+      if (m.offset === oldEditEnd && touchesEnd) continue;
+      if (delta) m.offset += delta;
+      out.push(m);
     }
   }
-  currentMatches = filtered;
+  return out;
+}
 
-  let html = '';
-  let cursor = 0;
-  filtered.forEach((m, idx) => {
-    if (m.offset > cursor) html += escape(text.slice(cursor, m.offset));
-    const word = text.slice(m.offset, m.offset + m.length);
-    html += `<span class="mark" data-idx="${idx}" tabindex="0">${escape(word)}</span>`;
-    cursor = m.offset + m.length;
-  });
-  if (cursor < text.length) html += escape(text.slice(cursor));
-  out.innerHTML = html;
+/* ---------- State ---------- */
+var text = ta.value;          // text that `matches` refers to (always === ta.value after input)
+var matches = [];
+var ignored = Object.create(null);
+var idSeq = 0;
+var activeId = null;
+var state = 'idle', stateMsg = '';
+var lastLang = null, lastSentAuto = false;
+var seq = 0, inflight = null, debounceT = 0, timeoutT = 0, countdownT = 0;
 
-  const items = filtered.map((m, idx) => {
-    const word = text.slice(m.offset, m.offset + m.length);
-    const reps = m.replacements.slice(0, 5);
-    const buttons = reps.length
-      ? `<div class="repl-row">${reps.map(r => `<button class="repl-btn" data-idx="${idx}" data-val="${escape(r.value)}">${escape(r.value)}</button>`).join('')}</div>`
-      : '<div class="no-replacements">Sin sugerencias automáticas</div>';
-    return `<li data-idx="${idx}"><span class="word">${escape(word)}</span><span class="desc">${escape(m.shortMessage || m.message)}</span>${buttons}</li>`;
-  }).join('');
-
-  const n = filtered.length;
-  status.innerHTML = `<span class="count">${n}</span> ${n === 1 ? 'error encontrado' : 'errores encontrados'}<ul class="match-list">${items}</ul>`;
-
-  status.querySelectorAll('.repl-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const idx = +btn.dataset.idx;
-      const val = btn.dataset.val;
-      const m = currentMatches[idx];
-      if (!m) return;
-      const t = ta.value;
-      ta.value = t.slice(0, m.offset) + val + t.slice(m.offset + m.length);
-      ta.focus();
-      check();
+/* ---------- Rendering (batched in rAF) ---------- */
+var LIST_STEP = 30, listLimit = LIST_STEP;
+var dirty = { mirror: false, list: false, layout: false }, rafId = 0;
+var pendingListFocus = -1;
+function schedule(parts) {
+  for (var k in parts) if (parts[k]) dirty[k] = true;
+  if (!rafId) rafId = requestAnimationFrame(flush);
+}
+function flush() {
+  rafId = 0;
+  var d = dirty; dirty = { mirror: false, list: false, layout: false };
+  if (d.mirror) renderMirror();
+  if (d.list) renderList();
+  renderStatus();
+  if (d.mirror || d.layout) syncLayout();
+  if (pendingListFocus >= 0) {
+    var btns = list.querySelectorAll('.mi');
+    if (btns.length) btns[Math.min(pendingListFocus, btns.length - 1)].focus();
+    else ta.focus();
+    pendingListFocus = -1;
+  }
+}
+function renderMirror() {
+  var frag = document.createDocumentFragment(), pos = 0;
+  for (var i = 0; i < matches.length; i++) {
+    var m = matches[i];
+    if (m.offset > pos) frag.appendChild(document.createTextNode(text.slice(pos, m.offset)));
+    var el = document.createElement('mark');
+    el.className = 'u-' + m.sev + (m.id === activeId ? ' is-active' : '');
+    el.setAttribute('data-id', m.id);
+    el.textContent = text.slice(m.offset, m.offset + m.length);
+    frag.appendChild(el);
+    pos = m.offset + m.length;
+  }
+  frag.appendChild(document.createTextNode(text.slice(pos) + '\u200b'));
+  mirror.textContent = '';
+  mirror.appendChild(frag);
+}
+function el(tag, cls, txt) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+}
+function renderList() {
+  if (pop.parentNode !== demo) demo.appendChild(pop);
+  var focusedId = list.contains(document.activeElement) ? document.activeElement.getAttribute('data-id') : null;
+  var frag = document.createDocumentFragment();
+  var shown = Math.min(matches.length, listLimit);
+  for (var i = 0; i < shown; i++) {
+    var m = matches[i];
+    var li = document.createElement('li');
+    var b = el('button', 'mi' + (m.id === activeId ? ' is-active' : ''));
+    b.type = 'button';
+    b.setAttribute('data-id', m.id);
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.setAttribute('aria-expanded', m.id === activeId && !pop.hidden ? 'true' : 'false');
+    b.appendChild(el('span', 'dot d-' + m.sev)).setAttribute('aria-hidden', 'true');
+    var line = el('span');
+    line.appendChild(el('span', 'sr-only', T.sev[m.sev] + ': '));
+    line.appendChild(el('span', 'mi-word', m.word));
+    if (m.reps.length) line.appendChild(el('span', 'mi-rep', ' → ' + (m.reps[0] || T.remove)));
+    b.appendChild(line);
+    b.appendChild(el('span', 'mi-msg', m.short || m.message));
+    li.appendChild(b);
+    frag.appendChild(li);
+  }
+  if (shown < matches.length) {
+    var moreLi = el('li');
+    var more = el('button', 'btn btn-ghost btn-sm list-more', T.showMore(matches.length - shown));
+    more.type = 'button';
+    moreLi.appendChild(more);
+    frag.appendChild(moreLi);
+  }
+  list.textContent = '';
+  list.appendChild(frag);
+  list.hidden = matches.length === 0;
+  if (focusedId) {
+    var again = list.querySelector('[data-id="' + focusedId + '"]');
+    if (again) again.focus();
+  }
+}
+var lastStatusKey = '';
+function renderStatus() {
+  var key = state + '|' + stateMsg + '|' + (state === 'done' ? countKey() : '');
+  if (key === lastStatusKey) return;
+  lastStatusKey = key;
+  statusEl.textContent = '';
+  if (state === 'done') {
+    if (!matches.length) { statusEl.textContent = T.none; return; }
+    var c = counts();
+    statusEl.appendChild(el('strong', null, T.count(matches.length)));
+    ['spelling', 'grammar', 'style'].forEach(function (s) {
+      if (!c[s]) return;
+      statusEl.appendChild(el('span', 'sep', '·'));
+      var chip = statusEl.appendChild(el('span', 'cnt'));
+      chip.appendChild(el('span', 'dot d-' + s)).setAttribute('aria-hidden', 'true');
+      chip.appendChild(document.createTextNode(c[s] + ' ' + T.sevCount[s]));
     });
-  });
+    return;
+  }
+  statusEl.textContent = state === 'empty' ? T.empty : state === 'checking' ? T.checking :
+    state === 'busy' ? T.busy : state === 'error' ? stateMsg : '';
+}
+function counts() {
+  var c = { spelling: 0, grammar: 0, style: 0 };
+  for (var i = 0; i < matches.length; i++) c[matches[i].sev]++;
+  return c;
+}
+function countKey() { var c = counts(); return c.spelling + ',' + c.grammar + ',' + c.style; }
 
-  out.querySelectorAll('.mark').forEach(span => {
-    const handler = () => {
-      const idx = +span.dataset.idx;
-      out.querySelectorAll('.mark.active').forEach(s => s.classList.remove('active'));
-      status.querySelectorAll('.match-list li.active').forEach(s => s.classList.remove('active'));
-      span.classList.add('active');
-      const li = status.querySelector(`.match-list li[data-idx="${idx}"]`);
-      if (li) {
-        li.classList.add('active');
-        li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
-    };
-    span.addEventListener('click', handler);
-    span.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handler(); } });
-  });
+var borderY = 0, bordersX = 0, padRight = 0, lineHeight = 26, sbComp = -1;
+function measureStatic() {
+  var cs = getComputedStyle(ta);
+  borderY = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  bordersX = parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+  padRight = parseFloat(cs.paddingRight);
+  lineHeight = parseFloat(cs.lineHeight) || 26;
+}
+function syncLayout() {
+  // Grow the textarea with its content (the mirror wraps exactly like it), then match scrollbar + scroll.
+  var h = Math.ceil(mirror.offsetHeight + borderY);
+  if (ta.style.height !== h + 'px') ta.style.height = h + 'px';
+  var sb = Math.max(0, Math.round(ta.offsetWidth - ta.clientWidth - bordersX));
+  if (sb !== sbComp) { sbComp = sb; backdrop.style.paddingRight = (padRight + sb) + 'px'; }
+  backdrop.scrollTop = ta.scrollTop;
+  backdrop.scrollLeft = ta.scrollLeft;
 }
 
-ta.addEventListener('input', () => {
-  clearTimeout(timer);
-  timer = setTimeout(check, 700);
+/* ---------- Status / networking ---------- */
+function setState(s, msg) {
+  state = s; stateMsg = msg || '';
+  retryBtn.hidden = s !== 'error';
+  if (s !== 'busy') countdownEl.hidden = true;
+  demo.classList.toggle('is-checking', s === 'checking');
+  schedule({});
+}
+function clearTimers() {
+  clearTimeout(debounceT); debounceT = 0;
+  clearTimeout(timeoutT); timeoutT = 0;
+  clearInterval(countdownT); countdownT = 0;
+  countdownEl.hidden = true;
+}
+function cancelInflight() {
+  seq++;                       // invalidates any response still on its way
+  if (inflight) { inflight.abort(); inflight = null; }
+  clearTimers();
+}
+function retryAfterSeconds(h) {
+  var s = DEFAULT_RETRY_AFTER;
+  if (h) {
+    if (/^\s*\d+\s*$/.test(h)) s = parseInt(h, 10);
+    else { var t = Date.parse(h); if (!isNaN(t)) s = Math.ceil((t - Date.now()) / 1000); }
+  }
+  return Math.min(120, Math.max(1, isNaN(s) ? DEFAULT_RETRY_AFTER : s));
+}
+function startCountdown(secs) {
+  var left = secs;
+  setState('busy');
+  countdownEl.textContent = left + ' s';
+  countdownEl.hidden = false;
+  countdownT = setInterval(function () {
+    left--;
+    if (left > 0) { countdownEl.textContent = left + ' s'; return; }
+    clearInterval(countdownT); countdownT = 0;
+    countdownEl.hidden = true;
+    runCheck(true);
+  }, 1000);
+}
+function buildBody(t) {
+  var p = new URLSearchParams();
+  p.set('text', t);
+  var v = sel.value;
+  lastSentAuto = false;
+  if (v === 'auto') {
+    var trimmed = t.trim();
+    if (trimmed.length < SHORT_TEXT) p.set('language', shortLang(trimmed));
+    else {
+      p.set('language', 'auto');
+      p.set('preferredVariants', caVariant(trimmed) + ',en-US');
+      lastSentAuto = true;
+    }
+  } else p.set('language', v);
+  if (picky.checked) p.set('level', 'picky');
+  return p;
+}
+function runCheck(isAutoRetry) {
+  cancelInflight();
+  var snapshot = ta.value;
+  if (snapshot.trim().length < MIN_CHARS) {
+    matches = []; text = snapshot; lastLang = null; renderLang();
+    closePop(false);
+    setState('empty');
+    schedule({ mirror: true, list: true });
+    return;
+  }
+  var my = seq;
+  var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  var timedOut = false;
+  inflight = ctrl;
+  timeoutT = setTimeout(function () { timedOut = true; if (ctrl) ctrl.abort(); else fail(); }, TIMEOUT_MS);
+  setState('checking');
+  var body = buildBody(snapshot);
+  var sentAuto = lastSentAuto;
+  function done() { clearTimeout(timeoutT); timeoutT = 0; if (inflight === ctrl) inflight = null; }
+  function fail(msg) { if (my !== seq) return; done(); setState('error', msg || (timedOut ? T.timeout : T.network)); }
+  fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Accept': 'application/json' },
+    body: body.toString(),
+    credentials: 'omit',
+    cache: 'no-store',
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function (resp) {
+    if (my !== seq) return;
+    if (resp.status === 429) {
+      done();
+      if (isAutoRetry) setState('error', T.busyAgain);
+      else startCountdown(retryAfterSeconds(resp.headers.get('Retry-After')));
+      return;
+    }
+    if (!resp.ok) { fail(resp.status === 413 ? T.tooLong : T.http(resp.status)); return; }
+    return resp.json().then(function (data) {
+      if (my !== seq) return;
+      done();
+      if (ta.value !== snapshot) return;     // text changed meanwhile: a newer check is already scheduled
+      applyResults(snapshot, data, sentAuto);
+    }, function () { fail(T.bad); });
+  }).catch(function () { fail(); });
+}
+function scheduleCheck() {
+  cancelInflight();
+  debounceT = setTimeout(function () { runCheck(false); }, DEBOUNCE_MS);
+}
+function applyResults(snapshot, data, sentAuto) {
+  var raw = data && Array.isArray(data.matches) ? data.matches : [];
+  var arr = [];
+  for (var i = 0; i < raw.length; i++) {
+    var m = raw[i];
+    if (!m || typeof m.offset !== 'number' || typeof m.length !== 'number') continue;
+    var r = m.rule || {};
+    var word = snapshot.slice(m.offset, m.offset + m.length);
+    var key = (r.id || '') + '|' + word;
+    if (ignored[key]) continue;
+    arr.push({
+      id: 'm' + (++idSeq), offset: m.offset, length: m.length, word: word, key: key, sev: severityOf(m),
+      message: String(m.message || ''), short: String(m.shortMessage || ''),
+      reps: (Array.isArray(m.replacements) ? m.replacements : []).slice(0, 5)
+        .map(function (x) { return x && typeof x.value === 'string' ? x.value : null; })
+        .filter(function (x) { return x !== null; }),
+      url: safeUrl(r.urls && r.urls[0] && r.urls[0].value)
+    });
+  }
+  closePop(false);
+  listLimit = LIST_STEP;
+  matches = deoverlap(arr, snapshot.length);
+  text = snapshot;
+  lastLang = data && data.language ? data.language : null;
+  lastSentAuto = sentAuto;
+  renderLang();
+  setState('done');
+  schedule({ mirror: true, list: true });
+}
+function renderLang() {
+  var L = lastLang;
+  if (!L || !L.code) { langEl.hidden = true; return; }
+  var s = T.checkedAs(T.langNames[L.code] || L.name || L.code);
+  var d = L.detectedLanguage;
+  if (lastSentAuto && d && typeof d.confidence === 'number') s += ' · ' + T.confidence(Math.round(d.confidence * 100));
+  langEl.textContent = s;
+  langEl.hidden = false;
+}
+
+/* ---------- Popover ---------- */
+var popMatch = null, popFrom = null, popOpenerId = null;
+function findMatch(id) { for (var i = 0; i < matches.length; i++) if (matches[i].id === id) return matches[i]; return null; }
+function setActive(id) {
+  activeId = id;
+  var marks = mirror.querySelectorAll('mark.is-active, mark[data-id="' + id + '"]');
+  for (var i = 0; i < marks.length; i++) marks[i].classList.toggle('is-active', marks[i].getAttribute('data-id') === id);
+  var btns = list.querySelectorAll('.mi');
+  for (var j = 0; j < btns.length; j++) {
+    var on = btns[j].getAttribute('data-id') === id;
+    btns[j].classList.toggle('is-active', on);
+    btns[j].setAttribute('aria-expanded', on && id !== null ? 'true' : 'false');
+  }
+}
+function openPop(m, anchorRect, from, opener, viaKeyboard) {
+  popMatch = m; popFrom = from; popOpenerId = from === 'list' ? m.id : null;
+  popKind.textContent = '';
+  popKind.appendChild(el('span', 'dot d-' + m.sev)).setAttribute('aria-hidden', 'true');
+  popKind.appendChild(document.createTextNode(T.sev[m.sev]));
+  popMsg.textContent = m.message || m.short;
+  popReps.textContent = '';
+  if (m.reps.length) {
+    for (var i = 0; i < m.reps.length; i++) {
+      var b = el('button', 'rep', m.reps[i] === '' ? T.remove : m.reps[i]);
+      b.type = 'button';
+      b.setAttribute('data-i', String(i));
+      b.setAttribute('aria-label', T.replaceWith(m.reps[i]));
+      popReps.appendChild(b);
+    }
+    popReps.hidden = false;
+  } else {
+    popReps.appendChild(el('p', 'pop-none', T.noReps));
+  }
+  if (m.url) { popMore.href = m.url; popMore.hidden = false; } else { popMore.hidden = true; popMore.removeAttribute('href'); }
+  // Put the dialog right after its opener in the DOM, so Tab order is natural.
+  if (from === 'list' && opener && opener.parentNode) opener.parentNode.appendChild(pop);
+  else if (editor.nextSibling !== pop) editor.parentNode.insertBefore(pop, editor.nextSibling);
+  pop.hidden = false;
+  setActive(m.id);
+  positionPop(anchorRect);
+  if (viaKeyboard) {
+    var first = popReps.querySelector('button') || popIgnore;
+    first.focus({ preventScroll: true });
+  }
+}
+function positionPop(r) {
+  var host = demo.getBoundingClientRect();
+  var pw = pop.offsetWidth, ph = pop.offsetHeight;
+  var left = Math.max(0, Math.min(r.left - host.left, host.width - pw));
+  var top = r.bottom - host.top + 8;
+  if (window.innerHeight - r.bottom < ph + 16 && r.top > ph + 16) top = r.top - host.top - ph - 8;
+  pop.style.left = Math.round(left) + 'px';
+  pop.style.top = Math.round(top) + 'px';
+}
+function closePop(returnFocus) {
+  if (pop.hidden) return;
+  pop.hidden = true;
+  var from = popFrom, openerId = popOpenerId;
+  popMatch = null; popFrom = null; popOpenerId = null;
+  setActive(null);
+  if (returnFocus) {
+    var target = from === 'list' ? list.querySelector('.mi[data-id="' + openerId + '"]') : ta;
+    (target || ta).focus({ preventScroll: true });
+  }
+}
+function indexOfMatch(m) { return matches.indexOf(m); }
+function applyReplacement(m, value) {
+  var from = popFrom, idx = indexOfMatch(m);
+  var start = m.offset, end = m.offset + m.length;
+  closePop(false);
+  if (ta.value.slice(start, end) !== m.word) { runCheck(false); return; }
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(start, end);
+  var ok = false;
+  try { ok = document.execCommand(value === '' ? 'delete' : 'insertText', false, value); } catch (e) { ok = false; }
+  if (!ok || ta.value.slice(start, start + value.length) !== value) {
+    // Fallback: may not be undoable in every browser, but keeps the demo working.
+    ta.setRangeText(value, start, end, 'end');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (from === 'list') pendingListFocus = Math.max(0, idx);
+  schedule({});
+}
+function ignoreMatch(m) {
+  var from = popFrom, idx = indexOfMatch(m);
+  ignored[m.key] = true;
+  closePop(false);
+  matches = matches.filter(function (x) { return x.key !== m.key; });
+  if (from === 'list') pendingListFocus = Math.max(0, idx);
+  else ta.focus({ preventScroll: true });
+  schedule({ mirror: true, list: true });
+}
+
+/* ---------- Events ---------- */
+ta.addEventListener('input', function () {
+  var next = ta.value, before = matches.length;
+  matches = shiftMatches(text, next, matches);
+  text = next;
+  closePop(false);
+  schedule({ mirror: true, list: matches.length !== before });
+  if (next.trim().length < MIN_CHARS) { runCheck(false); return; }
+  scheduleCheck();
 });
-sel.addEventListener('change', check);
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', check);
-} else {
-  check();
+ta.addEventListener('scroll', function () {
+  backdrop.scrollTop = ta.scrollTop;
+  backdrop.scrollLeft = ta.scrollLeft;
+  if (popFrom === 'mark') closePop(false);
+}, { passive: true });
+ta.addEventListener('click', function (e) {
+  if (ta.selectionStart !== ta.selectionEnd) return;
+  var caret = ta.selectionStart;
+  for (var i = 0; i < matches.length; i++) {
+    var m = matches[i];
+    if (caret < m.offset || caret > m.offset + m.length) continue;
+    var mark = mirror.querySelector('mark[data-id="' + m.id + '"]');
+    if (!mark) continue;
+    var rects = mark.getClientRects();
+    for (var j = 0; j < rects.length; j++) {
+      var r = rects[j];
+      // The rect covers the glyphs only; extend it to the whole line box so clicks in the leading count.
+      var lead = Math.max(0, (lineHeight - r.height) / 2) + 1;
+      if (e.clientX >= r.left - 2 && e.clientX <= r.right + 2 && e.clientY >= r.top - lead && e.clientY <= r.bottom + lead) {
+        if (popMatch === m) { closePop(false); return; }
+        openPop(m, r, 'mark', ta, false);
+        return;
+      }
+    }
+  }
+  closePop(false);
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape' || pop.hidden) return;
+  e.preventDefault();
+  closePop(document.activeElement !== ta);
+});
+list.addEventListener('click', function (e) {
+  if (e.target.closest && e.target.closest('.list-more')) {
+    var first = listLimit;
+    listLimit += LIST_STEP * 4;
+    renderList();
+    var btns = list.querySelectorAll('.mi');
+    if (btns[first]) btns[first].focus();
+    return;
+  }
+  var b = e.target.closest ? e.target.closest('.mi') : null;
+  if (!b) return;
+  var m = findMatch(b.getAttribute('data-id'));
+  if (!m) return;
+  if (popMatch === m) { closePop(false); return; }
+  // detail === 0 → activated with Enter/Space
+  openPop(m, b.getBoundingClientRect(), 'list', b.parentNode ? b : null, e.detail === 0);
+});
+pop.addEventListener('click', function (e) {
+  var t = e.target;
+  if (!popMatch || !t.closest) return;
+  var rep = t.closest('.rep');
+  if (rep) { applyReplacement(popMatch, popMatch.reps[+rep.getAttribute('data-i')]); return; }
+  if (t.closest('#demo-pop-ignore')) { ignoreMatch(popMatch); return; }
+  if (t.closest('#demo-pop-close')) closePop(true);
+});
+pop.addEventListener('focusout', function (e) {
+  var to = e.relatedTarget;
+  if (!to || pop.contains(to) || to === ta || list.contains(to)) return;
+  closePop(false);
+});
+document.addEventListener('pointerdown', function (e) {
+  if (pop.hidden) return;
+  var t = e.target;
+  if (pop.contains(t) || t === ta || list.contains(t)) return;
+  closePop(false);
+});
+var lastVW = window.innerWidth;
+window.addEventListener('resize', function () {
+  // Ignore height-only changes (mobile keyboards, URL bar) so a tap that opens the keyboard keeps its popover.
+  if (window.innerWidth === lastVW) return;
+  lastVW = window.innerWidth;
+  closePop(false);
+}, { passive: true });
+sel.addEventListener('change', function () { runCheck(false); });
+picky.addEventListener('change', function () { runCheck(false); });
+retryBtn.addEventListener('click', function () { runCheck(false); });
+if (typeof ResizeObserver === 'function') {
+  var lastW = 0;
+  new ResizeObserver(function (entries) {
+    var w = entries[0].contentRect.width;
+    if (w !== lastW) { lastW = w; schedule({ layout: true }); }
+  }).observe(editor);
 }
+
+/* ---------- Deep link (?text=… from the extension's popup; #text=… also accepted) ---------- */
+function readDeepLink() {
+  var t = null;
+  try {
+    t = new URLSearchParams(location.search).get('text');
+    if (!t && location.hash.indexOf('#text=') === 0) t = new URLSearchParams(location.hash.slice(1)).get('text');
+  } catch (e) { t = null; }
+  if (!t) return false;
+  ta.value = t.slice(0, DEEPLINK_MAX);
+  // Keep the text out of the address bar, history and any link the user might share.
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  return true;
+}
+
+/* ---------- Init ---------- */
+var linked = readDeepLink();
+text = ta.value;
+measureStatic();
+schedule({ mirror: true, list: true });
+runCheck(false);
+if (linked) {
+  requestAnimationFrame(function () {
+    var target = demo.closest ? demo.closest('section') || demo : demo;
+    target.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  });
+}
+})();
 </script>
 </body>
 </html>

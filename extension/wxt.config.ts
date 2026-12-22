@@ -6,14 +6,14 @@ export default defineConfig({
     name: '__MSG_extension_name__',
     description: '__MSG_extension_description__',
     default_locale: 'ca',
-    permissions: [
-      'storage',
-      'activeTab',
-      'contextMenus',
-      'scripting',
-    ],
-    host_permissions: [],
-    optional_host_permissions: ['<all_urls>'],
+    // AbortSignal.any (116), CSS Custom Highlight API (105), match_origin_as_fallback (99).
+    minimum_chrome_version: '116',
+    permissions: ['storage', 'activeTab', 'contextMenus', 'scripting'],
+    // The default server is called from the service worker; an explicit host
+    // permission avoids depending on CORS headers. Self-hosted servers are
+    // requested at runtime from the options page (optional permission).
+    host_permissions: ['https://corrector.damosenelblanco.com/*'],
+    optional_host_permissions: ['https://*/*', 'http://*/*'],
     action: {
       default_title: '__MSG_extension_name__',
     },
@@ -24,12 +24,6 @@ export default defineConfig({
       96: 'icon-96.png',
       128: 'icon-128.png',
     },
-    web_accessible_resources: [
-      {
-        resources: ['icon-*.png'],
-        matches: ['<all_urls>'],
-      },
-    ],
   },
   webExt: {
     disabled: false,

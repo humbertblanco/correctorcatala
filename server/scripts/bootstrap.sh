@@ -1,33 +1,43 @@
 #!/usr/bin/env bash
-# Bootstrap: first-time TLS certificate issuance via Let's Encrypt + bring stack up.
-# Idempotent: if a cert already exists, skips re-issuance and just brings the stack up.
+# Mode standalone (VPS net, Docker és amo dels ports 80/443): primera emissió
+# del certificat Let's Encrypt i arrencada de LT + nginx + certbot.
+# Idempotent: si el certificat ja existeix, salta l'emissió i només aixeca o
+# actualitza els serveis. (Per a Plesk fes servir plesk/plesk-deploy.sh.)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-if [[ ! -f .env ]]; then
-  echo "Falta server/.env. Copia .env.example a .env i edita DOMAIN i EMAIL_FOR_LE." >&2
-  exit 1
-fi
+log()  { printf '>> %s\n' "$*"; }
+die()  { printf '!! %s\n' "$*" >&2; exit 1; }
 
+command -v docker >/dev/null 2>&1 || die "Falta docker."
+command -v curl >/dev/null 2>&1 || die "Falta curl."
+docker compose version >/dev/null 2>&1 || die "Cal Docker Compose v2 ('docker compose version')."
+
+[[ -f .env ]] || die "Falta server/.env. Copia .env.example a .env i edita DOMAIN i EMAIL_FOR_LE."
 # shellcheck disable=SC1091
-source .env
+source ./.env
 
-if [[ -z "${DOMAIN:-}" || -z "${EMAIL_FOR_LE:-}" ]]; then
-  echo "DOMAIN i EMAIL_FOR_LE han d'estar definits a .env" >&2
-  exit 1
-fi
+[[ -n ${DOMAIN:-} && -n ${EMAIL_FOR_LE:-} ]] || die "DOMAIN i EMAIL_FOR_LE han d'estar definits a .env"
+HOST_PORT=${HOST_PORT:-8010}
+LT_HEALTH_TIMEOUT=${LT_HEALTH_TIMEOUT:-300}
 
-echo ">> Bootstrap per a $DOMAIN (correu LE: $EMAIL_FOR_LE)"
+log "Bootstrap per a $DOMAIN (correu LE: $EMAIL_FOR_LE)"
 
-# Step 1: stand up a temporary HTTP-only nginx so certbot can complete the ACME challenge.
-mkdir -p certbot/www certbot/conf logs/nginx
+mkdir -p certbot/www certbot/conf logs/nginx nginx/conf.d
 
 if [[ -f "certbot/conf/live/${DOMAIN}/fullchain.pem" ]]; then
-  echo ">> Ja existeix un certificat per a $DOMAIN. Salto la primera emissió."
+  log "Ja existeix un certificat per a $DOMAIN. Salto la primera emissió."
 else
-  echo ">> Aixecant nginx HTTP-only temporal per a la primera emissió..."
-  cat > nginx/conf.d/_bootstrap.conf <<EOF
+  cleanup_bootstrap() {
+    docker rm -f cc-nginx-bootstrap >/dev/null 2>&1 || true
+    rm -f nginx/conf.d/_bootstrap.conf
+  }
+  # Trap abans de crear res: si qualsevol pas falla, no queda brossa.
+  trap cleanup_bootstrap EXIT
+
+  log "Aixecant un nginx HTTP-only temporal per al repte ACME..."
+  cat >nginx/conf.d/_bootstrap.conf <<EOF
 server {
     listen 80;
     server_name ${DOMAIN};
@@ -35,51 +45,57 @@ server {
     location / { return 200 "bootstrap\\n"; }
 }
 EOF
-  # Run nginx alone (no LT yet — image hasn't pulled / config refers to certs that don't exist yet).
-  docker compose run --rm --no-deps -p 80:80 -d --name cc-nginx-bootstrap \
-    --entrypoint "/bin/sh" nginx -c "echo 'events {} http { include /etc/nginx/conf.d/_bootstrap.conf; }' > /etc/nginx/nginx.conf && nginx -g 'daemon off;'"
+  # Només nginx (sense LT): la config definitiva refereix certificats que encara no existeixen.
+  docker compose run --rm --no-deps -d -p 80:80 --name cc-nginx-bootstrap \
+    --entrypoint /bin/sh nginx \
+    -c "printf 'events {}\nhttp { include /etc/nginx/conf.d/_bootstrap.conf; }\n' > /etc/nginx/nginx.conf && exec nginx -g 'daemon off;'"
 
-  trap 'docker rm -f cc-nginx-bootstrap >/dev/null 2>&1 || true; rm -f nginx/conf.d/_bootstrap.conf' EXIT
+  for _ in $(seq 1 15); do
+    out=$(curl -fsS --max-time 3 http://127.0.0.1/ 2>/dev/null) || out=""
+    [[ $out == bootstrap* ]] && break
+    sleep 1
+  done
+  [[ $out == bootstrap* ]] || die "El nginx temporal no respon al port 80."
 
-  sleep 3
-  echo ">> Demanant certificat Let's Encrypt (webroot)..."
-  docker compose run --rm certbot certonly \
+  log "Demanant el certificat Let's Encrypt (webroot)..."
+  # --entrypoint certbot: el servei certbot té un entrypoint de renovació en bucle
+  # que, si no, s'empassaria aquests arguments i no emetria res.
+  docker compose run --rm --no-deps --entrypoint certbot certbot certonly \
     --webroot -w /var/www/certbot \
     --email "${EMAIL_FOR_LE}" \
     -d "${DOMAIN}" \
     --agree-tos --no-eff-email \
     --non-interactive
 
-  docker rm -f cc-nginx-bootstrap >/dev/null 2>&1 || true
-  rm -f nginx/conf.d/_bootstrap.conf
+  cleanup_bootstrap
   trap - EXIT
 fi
 
-echo ">> Renderitzant la configuració definitiva de nginx..."
-# The official nginx image renders /etc/nginx/templates/*.template -> /etc/nginx/conf.d/*.conf via envsubst.
-# We mount templates/ already; nothing else needed at our end.
-
-echo ">> Aixecant l'estack complet (LT + nginx + certbot, perfil standalone)..."
+log "Aixecant l'estack complet (LT + nginx + certbot, perfil standalone)..."
+# nginx renderitza nginx/templates/api.conf.template a nginx/conf.d/api.conf en arrencar.
 docker compose --profile standalone up -d
 
-echo ">> Esperant que LanguageTool estigui sa..."
-for i in {1..30}; do
-  if docker compose ps --format '{{.Health}}' languagetool 2>/dev/null | grep -q "healthy"; then
-    echo ">> LT sa."
-    break
-  fi
+log "Esperant que LanguageTool respongui (màx. ${LT_HEALTH_TIMEOUT}s)..."
+deadline=$((SECONDS + LT_HEALTH_TIMEOUT))
+healthy=0
+while (( SECONDS < deadline )); do
+  out=$(curl -fsS --max-time 5 "http://127.0.0.1:${HOST_PORT}/v2/languages" 2>/dev/null) || out=""
+  if [[ $out == *'"ca-ES"'* ]]; then healthy=1; break; fi
   sleep 3
-  echo -n "."
 done
-echo
+(( healthy )) || { docker compose logs --tail 80 languagetool >&2 || true; die "LT no respon."; }
+log "LT respon."
 
-echo ">> Provant l'API local..."
-if curl -fsS "https://${DOMAIN}/healthz" >/dev/null; then
-  echo ">> OK: https://${DOMAIN}/healthz respon."
-else
-  echo "!! /healthz no respon. Comprova logs amb: docker compose logs -f nginx" >&2
-  exit 2
-fi
+log "Esperant nginx a https://${DOMAIN}/healthz ..."
+ok=0
+for _ in $(seq 1 30); do
+  if curl -fsS --max-time 5 "https://${DOMAIN}/healthz" >/dev/null 2>&1; then ok=1; break; fi
+  sleep 2
+done
+(( ok )) || die "/healthz no respon. Mira: docker compose logs nginx"
+
+log "Smoke test..."
+./scripts/healthz.sh "$DOMAIN" || die "El smoke test ha fallat (detall a dalt)."
 
 cat <<EOF
 
@@ -90,7 +106,7 @@ Prova:
     --data-urlencode "text=Aixo es una prova" \\
     --data-urlencode "language=ca-ES"
 
-Logs:    docker compose logs -f
-Aturar:  docker compose down
+Logs:        docker compose logs -f
+Aturar:      docker compose --profile standalone down
 Actualitzar: ./scripts/update.sh
 EOF
