@@ -115,6 +115,7 @@ header .version { margin-left: auto; font-size: 11px; color: var(--muted); }
   font-size: 12px; color: var(--ink-soft);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px;
 }
+.site-host.note { max-width: none; white-space: normal; }
 button.ghost.small { width: auto; padding: 4px 8px; font-size: 12px; }
 button.ghost[data-state="off"] { border-color: var(--red); color: var(--red); }
 

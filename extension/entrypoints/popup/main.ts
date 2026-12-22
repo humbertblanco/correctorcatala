@@ -55,6 +55,7 @@ async function init(): Promise<void> {
     otherInput.checked = s.otherLanguages;
     if (!host) {
       siteHost.textContent = t('popup_domain_unavailable');
+      siteHost.classList.add('note');
       domainBtn.hidden = true;
       return;
     }
