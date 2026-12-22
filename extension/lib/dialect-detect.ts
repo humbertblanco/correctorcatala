@@ -32,6 +32,8 @@ function raw(body: string, w: number, flags = 'giu'): Marker {
 // ---------------------------------------------------------------------------
 const SPANISH: Marker[] = [
   raw('ñ', 3),
+  raw('á', 2), // Catalan only has à
+  word('todo|todos|toda|todas|nada|nadie|algo|alguien|mucho|mucha|muchos|muchas|sábado|domingo|lunes|martes|miércoles|jueves|viernes', 2),
   raw(`[${L}]+ción(?![${L}])`, 2), // Catalan: -ció
   raw(`[${L}]{3,}mente(?![${L}])`, 1), // Catalan: -ment
   raw('[¿¡]', 2),
@@ -67,6 +69,9 @@ const CATALAN: Marker[] = [
   word('què|qui|quan|on|com|quin|quina|quins|quines', 1),
   word('dels|als|pel|pels|per|sense|fins|cap a', 1),
   word('bon dia|bona tarda|bona nit|moltes gràcies|gràcies|si us plau|adéu', 3),
+  word('són|ens|ho|vostè|vostès|tots|totes|dema|demà|dilluns|dimarts|dimecres|dijous|divendres|dissabte|diumenge', 2),
+  word('noi|noia|nois|noies|gent|feina|setmana|vuit|nou|deu|onze|dotze', 1),
+  word('puguis|tinguis|facis|vulguis|diguis|siguis|vinguis|vingui|porti|sigui|pugui|tingui|faci', 2),
 ];
 
 // ---------------------------------------------------------------------------
@@ -74,15 +79,17 @@ const CATALAN: Marker[] = [
 // ---------------------------------------------------------------------------
 const OTHER: Record<'en' | 'fr' | 'it' | 'pt' | 'de', Marker[]> = {
   en: [
-    word('the|and|is|are|was|were|be|been|of|to|in|that|this|with|for|you|it|have|has|not|but|what|which|would|could|should|there|their|they|will|just|about|from|your|my|we', 1),
+    word('the|and|is|are|was|were|be|been|of|to|in|that|this|with|for|you|it|have|not|but|what|which|would|could|should|there|their|they|will|just|about|from|your|my|we', 1),
     word("i'm|don't|it's|can't|won't|isn't|didn't|i'll|you're", 3),
   ],
   fr: [
-    word("le|les|des|du|est|sont|et|une|dans|pour|pas|qui|que|avec|sur|nous|vous|ils|elles|mais|ou|où|être|avoir|très|cette|ces|aussi|je|tu|il|c'est|n'est|j'ai|aujourd'hui", 1),
+    // Never words shared with Catalan (les, des, et, que, qui, tu, pas, on,
+    // elles…): ordinary Catalan was being classified as French.
+    word("le|du|est|sont|une|dans|pour|avec|sur|nous|vous|ils|mais|ou|où|être|avoir|très|cette|ces|aussi|je|il|ne|au|aux|ça|bonjour|merci|c'est|n'est|j'ai|qu'il|aujourd'hui", 1),
     raw('[êâîûôœç]', 1),
   ],
   it: [
-    word('il|gli|della|delle|degli|che|non|sono|è|uno|questo|questa|perché|anche|molto|ciao|grazie|essere|fare|dove|quando|come|cosa|io|tu|lui|lei|noi|voi|loro', 1),
+    word('il|gli|della|delle|degli|che|non|sono|è|uno|questo|questa|perché|anche|molto|ciao|grazie|essere|fare|dove|quando|come|io|lui|lei|noi|voi|loro', 1),
   ],
   pt: [
     word('não|são|uma|isso|isto|muito|também|você|vocês|obrigado|obrigada|está|estão|pelo|pela|nós|ele|ela|eles|elas|então|já|mais', 1),
@@ -203,14 +210,22 @@ export function detectLanguage(input: string): LanguageGuess {
     bestOtherRatio >= OTHER_MIN_RATIO &&
     bestOtherRatio > Math.max(caRatio, esRatio) * OTHER_DOMINANCE
   ) {
+    // Real Catalan evidence too (accents, l·l, Catalan-only words): don't
+    // decide locally, let the caller ask the server (fastText) instead of
+    // checking possibly-Catalan text as another language.
+    if (ca >= 4 && caRatio >= bestOtherRatio) {
+      return { lang: 'unknown', caVariant: 'ca-ES', scores: { ...empty, es, ca, other: bestOtherRatio } };
+    }
     return { lang: bestOther, caVariant: 'ca-ES', scores: { ...empty, es, ca, other: bestOtherRatio } };
   }
 
   if (es >= ES_FLOOR && es > ca * ES_DOMINANCE) {
     return { lang: 'es', caVariant: 'ca-ES', scores: { ...empty, es, ca, other: bestOtherRatio } };
   }
-  if (ca < 2 && es < ES_FLOOR) {
+  if (ca < 2 && es < ES_FLOOR && !(ca > 0 && es === 0 && bestOtherRatio < 0.06)) {
     // No real signal either way (e.g. lists of names, codes, other languages).
+    // A weak Catalan hint with no Spanish and no other-language evidence at
+    // all still counts as Catalan (short chat messages).
     return { lang: 'unknown', caVariant: 'ca-ES', scores: { ...empty, es, ca, other: bestOtherRatio } };
   }
 

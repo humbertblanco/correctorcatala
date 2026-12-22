@@ -21,6 +21,7 @@ Revisió integral: fiabilitat, precisió dels subratllats, rendiment i servidor.
 - **Clic sobre una paraula subratllada** obria la targeta però no hi posava el cursor ni deixava seleccionar.
 - **Subratllats que desapareixien** en tenir dos editors `contenteditable` (un sol `Highlight` global sobreescrit).
 - **Substitucions que trencaven editors** (Lexical, ProseMirror, Slate, Draft.js): ara passen per `execCommand('insertText')` i **Ctrl+Z funciona**.
+- **Català classificat com a francès** en frases amb «que», «les», «et», «qui», «tu»… (paraules compartides): ara només compten paraules exclusives de cada llengua, amb un corpus de proves.
 - **Detector de variant**: el `\b` de JavaScript no reconeix paraules accentuades («és», «però», «perquè», «està»…), que no comptaven mai; el català central amb molts «es diu / es fa» es classificava com a balear.
 - Tornar a activar l'extensió o un web ja no requereix recarregar la pàgina; canviar variant, diccionari o regles es reflecteix a l'instant.
 - «Ignora aquí» ja no torna a aparèixer després d'editar més amunt (clau per regla + text, no per posició).
@@ -42,7 +43,9 @@ Revisió integral: fiabilitat, precisió dels subratllats, rendiment i servidor.
 
 ### Changed
 - **Privadesa**: no es llegeixen mai camps de correu, URL, telèfon, números, contrasenyes, codis d'un sol ús, dades de pagament, ni camps amb `spellcheck="false"` / `data-gramm="false"`, ni editors de codi.
-- Peticions amb temps d'espera (15 s), sense cookies ni *referrer*.
+- Un camp que ha estat de contrasenya no es llegeix mai, encara que el botó «mostra la contrasenya» el converteixi en text; els camps es tornen a validar abans de cada comprovació.
+- Desactivar un web també desactiva els iframes d'altres dominis que conté.
+- Peticions amb temps d'espera (25 s, per sobre del límit del servidor), sense cookies ni *referrer*. Si el servidor respon 503 amb `Retry-After`, totes les pestanyes esperen el temps indicat.
 - Els marcs sense cap editor no llegeixen la configuració ni observen el DOM (cost gairebé nul en iframes de publicitat).
 - Notion ja no es considera incompatible (els seus blocs són `contenteditable`).
 - Requereix Chrome/Edge/Brave 116 o posterior.

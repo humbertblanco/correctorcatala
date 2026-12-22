@@ -84,6 +84,18 @@ describe('CheckService', () => {
     expect(again.language).toBe('ca-ES');
   });
 
+  it('backs off globally on 503 + Retry-After (overloaded server)', async () => {
+    let now = 1_000;
+    const fail = vi.fn(async () => {
+      throw new HttpError(503, 30_000);
+    });
+    const svc = new CheckService(fail, () => now);
+    await expect(svc.run({ ...base, text: 'aixo' })).rejects.toMatchObject({ reason: 'server', retryAfterMs: 30_000 });
+    now += 10_000;
+    await expect(svc.run({ ...base, text: 'altre' })).rejects.toBeInstanceOf(CheckFailure);
+    expect(fail).toHaveBeenCalledTimes(1);
+  });
+
   it('cools down after a 429 and honours Retry-After', async () => {
     let now = 1_000;
     const fail = vi.fn(async () => {

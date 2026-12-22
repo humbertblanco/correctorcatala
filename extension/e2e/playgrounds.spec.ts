@@ -62,6 +62,9 @@ test.describe('real editors', () => {
       // would revert "això" here).
       // End of line (on macOS `End` scrolls instead of moving the caret).
       await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
+      // Slate syncs its model selection from `selectionchange`, throttled to
+      // ~100 ms; robot-speed typing right after a caret move races it.
+      await page.waitForTimeout(250);
       await page.keyboard.type(' bona');
       await expect(editor).toContainText('això es una prova');
       await expect(editor).toContainText('correccio bona');

@@ -24,7 +24,10 @@ export class TimeoutError extends Error {
   }
 }
 
-export const REQUEST_TIMEOUT_MS = 15_000;
+// Above LanguageTool's own check limit (maxCheckTimeMillis = 20 s): giving
+// up earlier would abandon work the server keeps doing, and the retry would
+// make it do it twice exactly when it is overloaded.
+export const REQUEST_TIMEOUT_MS = 25_000;
 
 export function trimTrailingSlash(url: string): string {
   return url.replace(/\/+$/, '');

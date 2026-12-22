@@ -44,7 +44,8 @@ const MIN_RETRY_MS = 500;
  */
 export class CheckService {
   private cache = new LruCache<LtMatch[]>(1500);
-  private autoLang = new LruCache<string>(300);
+  /** Whole-text `auto` results: matches and the detected language together. */
+  private autoCache = new LruCache<CheckOutcome>(300);
   private inflight = new Map<string, Promise<LtMatch[]>>();
   private cooldownUntil = 0;
   private consecutive429 = 0;
@@ -106,17 +107,16 @@ export class CheckService {
   /** `auto` needs the whole text so the server can detect the language. */
   private async runWhole(req: CheckRequest): Promise<CheckOutcome> {
     const key = this.key(req, req.text);
-    const hit = this.cache.get(key);
+    const hit = this.autoCache.get(key);
     if (hit) {
       this.stats.cacheHits++;
-      return { matches: hit, language: this.autoLang.get(key) ?? 'auto' };
+      return hit;
     }
     this.assertNotCoolingDown();
     const resp = await this.limit(() => this.request(req));
-    const matches = resp.matches ?? [];
-    this.cache.set(key, matches);
-    this.autoLang.set(key, resp.language.code);
-    return { matches, language: resp.language.code };
+    const outcome: CheckOutcome = { matches: resp.matches ?? [], language: resp.language.code };
+    this.autoCache.set(key, outcome);
+    return outcome;
   }
 
   private key(req: CheckRequest, text: string): string {
@@ -164,6 +164,13 @@ export class CheckService {
         this.cooldownUntil = this.now() + wait;
         this.stats.rateLimitedUntil = this.cooldownUntil;
         f = new CheckFailure('rate-limit', wait, 429);
+      } else if (err.status === 503 && err.retryAfterMs !== undefined) {
+        // Overloaded (nginx answers 503 + Retry-After when LT is down or its
+        // queue is full): every tab backs off together, like for a 429.
+        const wait = Math.max(MIN_RETRY_MS, err.retryAfterMs);
+        this.cooldownUntil = this.now() + wait;
+        this.stats.rateLimitedUntil = this.cooldownUntil;
+        f = new CheckFailure('server', wait, err.status);
       } else if (err.status >= 500) {
         f = new CheckFailure('server', undefined, err.status);
       } else {
@@ -200,6 +207,6 @@ export class CheckService {
 
   clearCache(): void {
     this.cache.clear();
-    this.autoLang.clear();
+    this.autoCache.clear();
   }
 }

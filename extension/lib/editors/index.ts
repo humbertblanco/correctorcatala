@@ -24,7 +24,20 @@ const SENSITIVE_AUTOCOMPLETE =
 
 /** Hints in name/id that the field holds an identifier, not prose. */
 const SENSITIVE_NAME =
-  /(password|passwd|\bpwd\b|\botp\b|token|secret|\biban\b|card-?number|\bcvc\b|\bcvv\b|username|user_?name|\blogin\b|e-?mail|phone|telef|\bdni\b|\bnif\b|\bnie\b|\bzip\b|postal)/i;
+  /(password|passwd|\bpwd\b|\bpass\b|\bpin\b|\botp\b|token|secret|\biban\b|card-?number|\bcvc\b|\bcvv\b|username|user_?name|\blogin\b|e-?mail|phone|telef|tel[eè]fon|m[oò]bil|\bdni\b|\bnif\b|\bnie\b|\bzip\b|postal|contrasenya|contrase[ñn]a|\bclau\b|\bclave\b|\bcodi\b|c[oó]digo|\busuari\b|\busuario\b|correu|correo)/i;
+
+/**
+ * Inputs seen as type=password at any point. "Show password" buttons flip
+ * them to type=text; they must stay excluded for the life of the page.
+ */
+const SEEN_PASSWORD = new WeakSet<HTMLInputElement>();
+
+/** Remember password inputs as soon as the user interacts with them. */
+export function notePasswordField(target: EventTarget | null): void {
+  if (target instanceof HTMLInputElement && (target.getAttribute('type') ?? '').toLowerCase() === 'password') {
+    SEEN_PASSWORD.add(target);
+  }
+}
 
 /** Hosts editors we know render a code/terminal surface rather than prose. */
 const CODE_EDITOR_CLASSES = /\b(CodeMirror|cm-content|monaco-editor|ace_text-input|xterm-helper-textarea)\b/;
@@ -40,6 +53,10 @@ function isOptedOut(el: HTMLElement): boolean {
 }
 
 function isEligibleInput(el: HTMLInputElement | HTMLTextAreaElement): boolean {
+  if (el instanceof HTMLInputElement) {
+    notePasswordField(el);
+    if (SEEN_PASSWORD.has(el)) return false;
+  }
   if (el.disabled || el.readOnly) return false;
   if (el instanceof HTMLInputElement && !TEXT_INPUT_TYPES.has((el.getAttribute('type') ?? '').toLowerCase())) return false;
   const ac = el.getAttribute('autocomplete') ?? '';
@@ -88,6 +105,17 @@ export function resolveEditable(target: EventTarget | null): HTMLElement | null 
     return null;
   }
   return isOptedOut(host) ? null : host;
+}
+
+/**
+ * Re-validate an element an adapter is attached to: fields can change type
+ * (show/hide password), gain opt-out attributes or stop being editable after
+ * the adapter attached. Call before every check.
+ */
+export function isStillEligible(el: HTMLElement): boolean {
+  if (!el.isConnected) return false;
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) return isEligibleInput(el);
+  return resolveEditable(el) === el;
 }
 
 export type { EditorAdapter };

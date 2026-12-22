@@ -1,5 +1,5 @@
 import { defineContentScript } from 'wxt/utils/define-content-script';
-import { createAdapter, resolveEditable, type EditorAdapter } from '../lib/editors';
+import { createAdapter, isStillEligible, resolveEditable, type EditorAdapter } from '../lib/editors';
 import { decideLanguage, isWantedLanguage } from '../lib/language';
 import { deoverlap, ignoreKey, shiftMatches, toDisplayMatches } from '../lib/matches';
 import { sendToBackground } from '../lib/messaging';
@@ -54,6 +54,9 @@ export default defineContentScript({
     // about:blank / srcdoc frames have no origin of their own: use the embedder's.
     const origin = location.origin !== 'null' ? location.origin : (location.ancestorOrigins?.[0] ?? 'null');
     const hostname = location.hostname || hostOf(origin);
+    // A site disabled by the user covers every frame it embeds (comment
+    // widgets, help desks…), not only frames from its own host.
+    const frameHosts = [hostname, ...frameAncestorHosts()].filter(Boolean);
     const states = new Map<HTMLElement, EditorState>();
     const detachTimers = new Map<HTMLElement, number>();
     let settings: Settings | null = null;
@@ -80,7 +83,7 @@ export default defineContentScript({
 
     function applySettings(s: Settings): void {
       settings = s;
-      active = s.enabled && !isDomainDisabled(s, hostname);
+      active = s.enabled && !frameHosts.some(h => isDomainDisabled(s, h));
     }
 
     const unsubSettings = onSettingsChanged(s => {
@@ -229,6 +232,10 @@ export default defineContentScript({
     // ---- Checking --------------------------------------------------------------
 
     function onTextChange(st: EditorState): void {
+      if (!isStillEligible(st.adapter.element)) {
+        detach(st.adapter.element);
+        return;
+      }
       const text = st.adapter.getText();
       if (text !== st.matchesText) {
         // Move underlines with the text right away; the server answer follows.
@@ -259,7 +266,11 @@ export default defineContentScript({
     }
 
     async function runCheck(st: EditorState): Promise<void> {
-      if (!settings || !active || !states.has(st.adapter.element)) return;
+      if (!settings || !active || states.get(st.adapter.element) !== st) return;
+      if (!isStillEligible(st.adapter.element)) {
+        detach(st.adapter.element);
+        return;
+      }
       const text = st.adapter.getText();
       // No "same text as last time" shortcut: unchanged paragraphs are served
       // from the background cache in a few ms, and re-asking restores
@@ -325,6 +336,12 @@ export default defineContentScript({
     }
 
     function handleError(st: EditorState, err: Extract<Message, { type: 'check:error' }>): void {
+      // Only one pending retry per editor: an older one would otherwise be
+      // orphaned (detach could not clear it).
+      if (st.retryTimer != null) {
+        window.clearTimeout(st.retryTimer);
+        st.retryTimer = null;
+      }
       if (err.reason === 'rate-limit') {
         // Server busy: wait what it asked and try again, without user action.
         const wait = (err.retryAfterMs ?? 5_000) + Math.round(Math.random() * 400);
@@ -340,7 +357,9 @@ export default defineContentScript({
       if (err.reason === 'network' || err.reason === 'timeout' || err.reason === 'server') {
         toastOnce(err.reason, 'error_offline', 'toast_offline_body');
         if (st.networkRetries < MAX_NETWORK_RETRIES) {
-          const wait = Math.min(NETWORK_RETRY_MAX_MS, NETWORK_RETRY_BASE_MS * 2 ** st.networkRetries);
+          const backoff = Math.min(NETWORK_RETRY_MAX_MS, NETWORK_RETRY_BASE_MS * 2 ** st.networkRetries);
+          // The server said when to come back (503 + Retry-After): obey it.
+          const wait = (err.retryAfterMs ?? backoff) + Math.round(Math.random() * 400);
           st.networkRetries++;
           st.retryTimer = window.setTimeout(() => {
             st.retryTimer = null;
@@ -464,6 +483,19 @@ function deepActiveElement(): Element | null {
   let el: Element | null = document.activeElement;
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
   return el;
+}
+
+/** Hostnames of every ancestor frame (Chrome: ancestorOrigins; else referrer). */
+function frameAncestorHosts(): string[] {
+  if (window.top === window) return [];
+  const hosts: string[] = [];
+  const ao = location.ancestorOrigins;
+  if (ao && ao.length) {
+    for (let i = 0; i < ao.length; i++) hosts.push(hostOf(ao[i] ?? ''));
+  } else if (document.referrer) {
+    hosts.push(hostOf(document.referrer));
+  }
+  return hosts;
 }
 
 function hostOf(origin: string): string {
