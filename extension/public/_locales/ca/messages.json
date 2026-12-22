@@ -258,7 +258,7 @@
     }
   },
   "popup_stats": {
-    "message": "$req$ peticions · $hits$ des de la memòria cau",
+    "message": "peticions: $req$ · de la memòria cau: $hits$",
     "description": "Estadístiques de la sessió",
     "placeholders": {
       "req": {
