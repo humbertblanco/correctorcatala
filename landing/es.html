@@ -778,6 +778,10 @@ function renderMirror() {
   mirror.textContent = '';
   mirror.appendChild(frag);
 }
+// Whitespace-only text (a doubled space, a tab…) would render as nothing.
+function visible(s) {
+  return /^\s+$/.test(s) ? s.replace(/ /g, '\u2423').replace(/\t/g, '\u21E5').replace(/\n/g, '\u21B5') : s;
+}
 function el(tag, cls, txt) {
   var e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -800,8 +804,8 @@ function renderList() {
     b.appendChild(el('span', 'dot d-' + m.sev)).setAttribute('aria-hidden', 'true');
     var line = el('span');
     line.appendChild(el('span', 'sr-only', T.sev[m.sev] + ': '));
-    line.appendChild(el('span', 'mi-word', m.word));
-    if (m.reps.length) line.appendChild(el('span', 'mi-rep', ' → ' + (m.reps[0] || T.remove)));
+    line.appendChild(el('span', 'mi-word', visible(m.word)));
+    if (m.reps.length) line.appendChild(el('span', 'mi-rep', ' → ' + (m.reps[0] ? visible(m.reps[0]) : T.remove)));
     b.appendChild(line);
     b.appendChild(el('span', 'mi-msg', m.short || m.message));
     li.appendChild(b);
@@ -1036,7 +1040,7 @@ function openPop(m, anchorRect, from, opener, viaKeyboard) {
   popReps.textContent = '';
   if (m.reps.length) {
     for (var i = 0; i < m.reps.length; i++) {
-      var b = el('button', 'rep', m.reps[i] === '' ? T.remove : m.reps[i]);
+      var b = el('button', 'rep', m.reps[i] === '' ? T.remove : visible(m.reps[i]));
       b.type = 'button';
       b.setAttribute('data-i', String(i));
       b.setAttribute('aria-label', T.replaceWith(m.reps[i]));
