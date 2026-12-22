@@ -1,6 +1,6 @@
 import { HIGHLIGHT_NAMES, SEVERITY_COLORS } from '../matches';
 import type { DisplayMatch, Severity } from '../types';
-import { flatten, offsetToPoint, offsetToRange, resolveSpan, type Flat } from './flatten';
+import { flatten, offsetToPoint, offsetToRange, pointToOffset, resolveSpan, type Flat } from './flatten';
 import type { AdapterFactory, EditorAdapter } from './types';
 
 /**
@@ -268,6 +268,46 @@ export function findEditingHost(target: Element): HTMLElement | null {
 
 type ExecOutcome = 'applied' | 'prevented' | 'unavailable';
 
+/**
+ * Fire a synthetic spellcheck-style `beforeinput` at `host` for replacing
+ * `range` with `value`. True if the editor cancelled it (= took it over).
+ */
+function dispatchReplacementBeforeInput(host: HTMLElement, range: Range, value: string): boolean {
+  if (typeof InputEvent !== 'function') return false;
+  const init: InputEventInit & { targetRanges?: StaticRange[] } = {
+    inputType: 'insertReplacementText',
+    data: value,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  };
+  try {
+    if (typeof StaticRange === 'function') init.targetRanges = [new StaticRange(range)];
+  } catch {
+    /* older engines: editors fall back to the current selection */
+  }
+  try {
+    if (typeof DataTransfer === 'function') {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', value);
+      init.dataTransfer = dt;
+    }
+  } catch {
+    /* optional */
+  }
+  let ev: InputEvent;
+  try {
+    ev = new InputEvent('beforeinput', init);
+  } catch {
+    return false;
+  }
+  const target = range.startContainer.parentElement && host.contains(range.startContainer.parentElement)
+    ? range.startContainer.parentElement
+    : host;
+  target.dispatchEvent(ev);
+  return ev.defaultPrevented;
+}
+
 // ---------------------------------------------------------------------------
 // Adapter
 // ---------------------------------------------------------------------------
@@ -485,15 +525,51 @@ class ContentEditableAdapter implements EditorAdapter {
     if (outcome === 'applied') {
       const now = this.getText();
       const expected = oldText.slice(0, offset) + normalizeSpaces(value) + oldText.slice(offset + length);
-      if (now === expected) return true;
+      if (now === expected) {
+        this.settleCaret(offset, normalizeSpaces(value));
+        return true;
+      }
       if (now !== oldText) {
         // Something changed. Accept it if our value landed at `offset` (the
         // editor may add a trailing <br> etc.); never apply a second time.
-        return now.startsWith(normalizeSpaces(value), offset);
+        const landed = now.startsWith(normalizeSpaces(value), offset);
+        if (landed) this.settleCaret(offset, normalizeSpaces(value));
+        return landed;
       }
       // Nothing changed: the editor ignored the command. Fall through.
     }
     return this.domReplace(offset, length, value);
+  }
+
+  /**
+   * Editors that re-render after a native edit (Draft.js…) can restore their
+   * own idea of the caret, which may land inside the replaced word. Once
+   * they have settled, put a collapsed caret right after the inserted text,
+   * unless the user (or the editor) has already moved it elsewhere on purpose.
+   */
+  private settleCaret(offset: number, value: string): void {
+    const target = offset + value.length;
+    const win = this.element.ownerDocument.defaultView;
+    if (!win) return;
+    win.requestAnimationFrame(() =>
+      win.requestAnimationFrame(() => {
+        if (this.destroyed) return;
+        const sel = selectionFor(this.element);
+        if (!sel || !sel.isCollapsed || !sel.anchorNode || !this.element.contains(sel.anchorNode)) return;
+        const flat = this.getFlat();
+        if (flat.text.slice(offset, target) !== value) return;
+        const at = pointToOffset(flat, sel.anchorNode, sel.anchorOffset);
+        // Only correct a caret left inside the replacement itself.
+        if (at === null || at === target || at < offset || at > target) return;
+        const p = offsetToPoint(flat, target, 'before');
+        if (!p) return;
+        try {
+          sel.collapse(p.node, p.offset);
+        } catch {
+          /* cosmetic */
+        }
+      }),
+    );
   }
 
   /**
@@ -540,6 +616,16 @@ class ContentEditableAdapter implements EditorAdapter {
     } catch {
       /* focus can throw on exotic hosts; the selection is what matters */
     }
+    if (!selectRange(sel, range)) return 'unavailable';
+
+    // Model-driven editors (Slate, Lexical…) ignore DOM edits they did not
+    // initiate and revert them on the next render. They all handle the event
+    // the browser's own spellchecker sends: a cancelable `beforeinput` of type
+    // insertReplacementText with the target range. If the editor cancels it,
+    // it has applied the edit to its model itself. Plain contenteditables and
+    // mutation-driven editors (ProseMirror, Quill, Gmail) ignore it and get
+    // execCommand below.
+    if (value !== '' && dispatchReplacementBeforeInput(this.element, range, value)) return 'prevented';
     if (!selectRange(sel, range)) return 'unavailable';
 
     // Capture what the editor does with the edit events execCommand fires.
