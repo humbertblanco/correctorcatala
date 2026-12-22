@@ -223,8 +223,16 @@ export default defineContentScript({
         scheduleDetach(el);
       }
     };
+    // Typing into a field we are not attached to (it was detached because it
+    // briefly became read-only / disabled, e.g. a chat box while sending, and
+    // got re-enabled without a new focus event): attach again.
+    const onInput = (e: Event): void => {
+      const target = e.composedPath()[0] ?? e.target;
+      if (!stateFor(target)) void maybeAttach(target);
+    };
     document.addEventListener('focusin', onFocusIn, true);
     document.addEventListener('focusout', onFocusOut, true);
+    document.addEventListener('input', onInput, true);
 
     // Editor already focused when the script loads (e.g. extension reloaded).
     void maybeAttach(deepActiveElement());
@@ -471,6 +479,7 @@ export default defineContentScript({
     ctx.onInvalidated(() => {
       document.removeEventListener('focusin', onFocusIn, true);
       document.removeEventListener('focusout', onFocusOut, true);
+      document.removeEventListener('input', onInput, true);
       unsubSettings();
       stopObserver();
       teardownAll();
