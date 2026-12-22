@@ -25,6 +25,8 @@ Revisió integral: fiabilitat, precisió dels subratllats, rendiment i servidor.
 - **Detector de variant**: el `\b` de JavaScript no reconeix paraules accentuades («és», «però», «perquè», «està»…), que no comptaven mai; el català central amb molts «es diu / es fa» es classificava com a balear.
 - Tornar a activar l'extensió o un web ja no requereix recarregar la pàgina; canviar variant, diccionari o regles es reflecteix a l'instant.
 - «Ignora aquí» ja no torna a aparèixer després d'editar més amunt (clau per regla + text, no per posició).
+- Un camp que un xat posa en només lectura mentre envia i torna a activar sense focus ja no queda sense corregir: l'extensió s'hi torna a enganxar en escriure.
+- El popup tallava l'avís «No disponible en aquesta pàgina» i deia «1 peticions».
 - Capçaleres CORS duplicades (`*` de LanguageTool + la de nginx).
 - `extension.zip` es podia servir des de la memòria cau durant 7 dies després d'una actualització.
 
@@ -102,6 +104,6 @@ Versió inicial del projecte.
 - Avís "extensió alenteix el navegador" en SPAs com Drive/Twitter: throttling del MutationObserver global + skip dels nostres propis nodes (`data-cc`).
 
 [Unreleased]: https://github.com/humbertblanco/correctorcatala/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/humbertblanco/correctorcatala/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/humbertblanco/correctorcatala/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/humbertblanco/correctorcatala/releases/tag/v0.1.0
+[0.3.0]: https://github.com/humbertblanco/correctorcatala/releases/tag/v0.3.0
+[0.2.0]: https://github.com/humbertblanco/correctorcatala/commit/7a6d544
+[0.1.0]: https://github.com/humbertblanco/correctorcatala/commit/0f83811
