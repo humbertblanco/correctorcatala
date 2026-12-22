@@ -4,7 +4,7 @@
     "description": "Nom de l'extensió"
   },
   "extension_description": {
-    "message": "Correcció ortogràfica i gramatical en català, lliure i sense subscripcions.",
+    "message": "Correcció ortogràfica i gramatical en català (i castellà), lliure, privada i sense subscripcions.",
     "description": "Descripció breu a la fitxa del Web Store"
   },
   "popup_title": {
@@ -19,24 +19,16 @@
     "message": "Desactivat",
     "description": "Estat: inactiu"
   },
-  "popup_toggle_global": {
-    "message": "Activar/desactivar globalment",
-    "description": "Toggle d'activació global"
-  },
   "popup_toggle_domain": {
-    "message": "Desactivar en aquest domini",
+    "message": "Desactiva en aquest web",
     "description": "Botó per excloure el domini actual"
   },
   "popup_open_options": {
     "message": "Configuració avançada",
     "description": "Enllaç a la pàgina d'opcions"
   },
-  "popup_donate": {
-    "message": "Fes un donatiu",
-    "description": "Enllaç de donacions"
-  },
   "variant_label": {
-    "message": "Variant",
+    "message": "Variant del català",
     "description": "Etiqueta del selector de variant"
   },
   "variant_auto": {
@@ -56,15 +48,8 @@
     "description": "Variant balear"
   },
   "variant_castella": {
-    "message": "Castellà",
-    "description": "Variant: castellà/espanyol (l'extensió també corregeix castellà)"
-  },
-  "variant_detected": {
-    "message": "Detectat: $variant$",
-    "description": "Indicador de variant detectada",
-    "placeholders": {
-      "variant": { "content": "$1", "example": "Valencià" }
-    }
+    "message": "Sempre castellà",
+    "description": "Variant: castellà forçat"
   },
   "options_title": {
     "message": "Configuració del Corrector Català",
@@ -90,14 +75,20 @@
     "message": "✓ Connectat correctament. Llengües: $langs$",
     "description": "Test OK",
     "placeholders": {
-      "langs": { "content": "$1", "example": "ca-ES, ca-ES-valencia, ca-ES-balear" }
+      "langs": {
+        "content": "$1",
+        "example": "ca-ES, ca-ES-valencia, ca-ES-balear"
+      }
     }
   },
   "options_server_fail": {
     "message": "✗ No s'ha pogut connectar: $error$",
     "description": "Test fail",
     "placeholders": {
-      "error": { "content": "$1", "example": "Failed to fetch" }
+      "error": {
+        "content": "$1",
+        "example": "Failed to fetch"
+      }
     }
   },
   "options_dict_section": {
@@ -113,7 +104,7 @@
     "description": "Secció dominis exclosos"
   },
   "options_domains_help": {
-    "message": "El corrector no s'activarà en aquests dominis (un per línia, només el host).",
+    "message": "El corrector no s'activarà en aquests webs (un domini per línia; també afecta els subdominis).",
     "description": "Ajuda dominis"
   },
   "options_save": {
@@ -123,10 +114,6 @@
   "options_saved": {
     "message": "Configuració desada",
     "description": "Confirmació desat"
-  },
-  "suggestion_apply": {
-    "message": "Aplica",
-    "description": "Botó d'aplicar suggeriment"
   },
   "suggestion_dismiss": {
     "message": "Tanca",
@@ -148,24 +135,16 @@
     "message": "No s'ha pogut connectar amb el servidor del corrector.",
     "description": "Toast d'error de xarxa"
   },
-  "error_unsupported_editor": {
-    "message": "Aquest editor no és compatible amb el corrector.",
-    "description": "Toast quan l'editor no es pot interceptar (Google Docs canvas, etc.)"
-  },
   "error_rate_limited": {
-    "message": "Massa peticions. Torna-ho a provar en un moment.",
-    "description": "Toast HTTP 429"
-  },
-  "donate_url": {
-    "message": "https://liberapay.com/correctorcatala",
-    "description": "URL de donacions (configurable)"
+    "message": "El servidor va molt carregat",
+    "description": "Toast HTTP 429 (títol)"
   },
   "toast_unsupported_title": {
     "message": "Aquí no puc subratllar",
     "description": "Toast: editor no compatible (canvas, iframe aïllat, etc.)"
   },
   "toast_unsupported_body": {
-    "message": "Aquesta pàgina renderitza el text d'una manera que cap extensió pot interceptar (Google Docs, Notion). Pots fer servir el corrector copiant-enganxant el text al web.",
+    "message": "Google Docs dibuixa el text en un llenç (canvas) que cap extensió pot llegir. Pots copiar el text i comprovar-lo al corrector web.",
     "description": "Toast body explaining the limitation"
   },
   "toast_open_web": {
@@ -177,11 +156,167 @@
     "description": "Toast: dismiss button"
   },
   "toast_offline_body": {
-    "message": "El servidor del corrector no respon. Revisa la teva connexió o canvia el servidor a la pàgina d'opcions.",
+    "message": "El servidor del corrector no respon. Ho tornarem a provar automàticament; si continua, revisa la connexió o el servidor a la configuració.",
     "description": "Toast body explaining the network error"
   },
   "popup_open_corrector_web": {
     "message": "Obre text al corrector web",
     "description": "Popup button to open the current selection in the web demo"
+  },
+  "toast_rate_limited_body": {
+    "message": "Esperem uns segons i tornem a comprovar el text automàticament. No cal fer res.",
+    "description": "Toast HTTP 429 (cos)"
+  },
+  "toast_too_long_title": {
+    "message": "Text massa llarg",
+    "description": "Toast: text supera el límit"
+  },
+  "toast_too_long_body": {
+    "message": "Aquest camp té més de 50.000 caràcters. Per a textos tan llargs, fes servir el corrector web per parts.",
+    "description": "Toast: text supera el límit (cos)"
+  },
+  "kind_spelling": {
+    "message": "Ortografia",
+    "description": "Categoria d'error: ortografia"
+  },
+  "kind_grammar": {
+    "message": "Gramàtica",
+    "description": "Categoria d'error: gramàtica"
+  },
+  "kind_style": {
+    "message": "Estil i tipografia",
+    "description": "Categoria d'error: estil"
+  },
+  "suggestion_delete": {
+    "message": "(suprimeix)",
+    "description": "Suggeriment buit: esborrar el text"
+  },
+  "suggestion_disable_rule": {
+    "message": "Desactiva la regla",
+    "description": "Botó: desactivar aquesta regla a tot arreu"
+  },
+  "suggestion_more_info": {
+    "message": "Més informació ↗",
+    "description": "Enllaç a l'explicació de la regla"
+  },
+  "menu_open_web": {
+    "message": "Comprova la selecció al corrector web",
+    "description": "Menú contextual sobre text seleccionat"
+  },
+  "popup_enable_domain": {
+    "message": "Torna a activar en aquest web",
+    "description": "Botó per tornar a activar el domini actual"
+  },
+  "popup_domain_unavailable": {
+    "message": "No disponible en aquesta pàgina",
+    "description": "Pàgines internes del navegador"
+  },
+  "popup_picky": {
+    "message": "Mode exigent",
+    "description": "Toggle level=picky"
+  },
+  "popup_picky_help": {
+    "message": "Afegeix regles d'estil i tipografia més estrictes.",
+    "description": "Ajuda del mode exigent"
+  },
+  "popup_other_languages": {
+    "message": "Corregeix també altres llengües",
+    "description": "Toggle anglès/francès/etc."
+  },
+  "popup_status_ok": {
+    "message": "Servidor connectat · $ms$ ms",
+    "description": "Estat OK",
+    "placeholders": {
+      "ms": {
+        "content": "$1",
+        "example": "120"
+      }
+    }
+  },
+  "popup_status_idle": {
+    "message": "Encara no s'ha comprovat cap text",
+    "description": "Estat sense peticions"
+  },
+  "popup_status_error": {
+    "message": "Problema amb el servidor: $reason$",
+    "description": "Estat error",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "network"
+      }
+    }
+  },
+  "popup_status_paused": {
+    "message": "Servidor ocupat; es reprèn en $s$ s",
+    "description": "Estat 429",
+    "placeholders": {
+      "s": {
+        "content": "$1",
+        "example": "10"
+      }
+    }
+  },
+  "popup_stats": {
+    "message": "$req$ peticions · $hits$ des de la memòria cau",
+    "description": "Estadístiques de la sessió",
+    "placeholders": {
+      "req": {
+        "content": "$1",
+        "example": "12"
+      },
+      "hits": {
+        "content": "$2",
+        "example": "40"
+      }
+    }
+  },
+  "variant_help": {
+    "message": "En mode automàtic, el castellà i altres llengües es detecten sols.",
+    "description": "Ajuda del selector de variant"
+  },
+  "options_behaviour_section": {
+    "message": "Comportament",
+    "description": "Encapçalament secció comportament"
+  },
+  "options_picky_help": {
+    "message": "Activa regles addicionals d'estil i tipografia (cometes, espais, repeticions…). Útil per a textos formals.",
+    "description": "Ajuda picky a opcions"
+  },
+  "options_other_languages_help": {
+    "message": "Si escrius en anglès, francès, italià, portuguès o alemany, es corregeix en aquella llengua. Desactivat: aquests textos no es comproven.",
+    "description": "Ajuda altres llengües"
+  },
+  "options_rules_section": {
+    "message": "Regles desactivades",
+    "description": "Encapçalament regles"
+  },
+  "options_rules_help": {
+    "message": "Identificadors de regles de LanguageTool que no vols veure (una per línia). S'hi afegeixen amb «Desactiva la regla» a la targeta d'un error.",
+    "description": "Ajuda regles"
+  },
+  "options_privacy_note": {
+    "message": "Mai no es llegeixen camps de contrasenya, correu, URL, telèfon, números, codis d'un sol ús ni camps marcats amb spellcheck=\"false\".",
+    "description": "Nota de privadesa a opcions"
+  },
+  "options_server_invalid": {
+    "message": "Adreça no vàlida: ha de començar per https:// o http://",
+    "description": "Validació URL"
+  },
+  "options_reset_server": {
+    "message": "Restaura el servidor per defecte",
+    "description": "Botó restaurar servidor"
+  },
+  "popup_source": {
+    "message": "Codi font",
+    "description": "Enllaç al repositori"
+  },
+  "popup_site_label": {
+    "message": "Aquest web",
+    "description": "Etiqueta fila del domini actual"
+  },
+  "options_server_permission": {
+    "message": "Cal donar permís a l'extensió per connectar amb aquest servidor.",
+    "description": "Permís denegat per a un servidor propi"
   }
 }

@@ -1,50 +1,58 @@
 # Instal·lació per a usuaris
 
-## Des del Chrome Web Store (recomanat)
+## Des del Chrome Web Store
 
 > Pendent de publicació. Quan estigui disponible, hi haurà un enllaç directe aquí.
 
-## Instal·lació manual (mode desenvolupador)
+## Instal·lació manual (Chrome, Edge, Brave — versió 116 o posterior)
 
-Mentre l'extensió encara no és al Web Store, pots carregar-la a Chrome/Edge/Brave així:
+1. Descarrega **[extension.zip](https://corrector.damosenelblanco.com/extension.zip)** i descomprimeix-lo en una carpeta que no esborraràs.
+2. Obre `chrome://extensions/` (a Edge: `edge://extensions/`).
+3. Activa **Mode desenvolupador** (cantonada superior dreta).
+4. Clica **Carrega sense empaquetar** i tria la carpeta descomprimida.
+5. Fixa l'extensió a la barra (icona del trencaclosques → pin).
 
-1. Descarrega o clona aquest repositori.
-2. Compila l'extensió:
-   ```bash
-   pnpm install
-   pnpm build
-   ```
-   Es generarà `extension/.output/chrome-mv3/`.
-3. Obre `chrome://extensions/` al navegador.
-4. Activa **Mode desenvolupador** (cantonada superior dreta).
-5. Clica **Carrega sense empaquetar** i tria la carpeta `extension/.output/chrome-mv3/`.
-6. L'extensió apareixerà a la llista. Fixa-la a la barra clicant la icona del trencaclosques i el pin.
+### Actualitzar una versió anterior
 
-## Configuració inicial
+Les extensions carregades a mà **no s'actualitzen soles**. Per passar a una versió nova:
 
-1. Clica la icona del corrector → **Configuració avançada**.
-2. A **Adreça del servidor** posa l'URL del teu servidor LanguageTool. Per defecte: `https://api.corrector.cat`.
-3. Clica **Comprova la connexió** per assegurar-te que respon i veus els tres codis catalans (`ca-ES`, `ca-ES-valencia`, `ca-ES-balear`).
-4. (Opcional) Afegeix paraules al **Diccionari personal** o dominis a **Dominis desactivats**.
-5. Desa.
+1. Descarrega el ZIP nou i substitueix el contingut de la mateixa carpeta.
+2. A `chrome://extensions/`, clica la fletxa circular (**Torna a carregar**) de la targeta del Corrector Català.
+3. Recarrega les pestanyes que tinguis obertes.
+
+## Compilar-la tu mateix
+
+```bash
+corepack enable
+pnpm install
+pnpm build        # genera extension/.output/chrome-mv3/
+```
 
 ## Ús
 
-- Escriu en qualsevol caixa de text del navegador. Després d'una pausa de 0.7 s, els errors apareixeran subratllats en vermell.
-- Clica el subratllat per veure els suggeriments. Tria un per aplicar-lo o **Afegeix al diccionari** / **Ignora aquí**.
-- Al popup de l'extensió pots:
-  - Activar/desactivar globalment.
-  - Triar variant (estàndard, valencià, balear) o deixar **Detecció automàtica**.
-  - Desactivar el corrector només en el domini actual.
+- Escriu en qualsevol caixa de text. Després d'una pausa breu, els errors apareixen subratllats:
+  - **vermell** — ortografia,
+  - **ambre** — gramàtica,
+  - **blau** — estil i tipografia.
+- Clica un subratllat per veure'n l'explicació i els suggeriments. Pots aplicar-ne un (Ctrl+Z el desfà), **afegir la paraula al diccionari**, **ignorar-lo aquí** o **desactivar la regla** a tot arreu.
+- El popup de l'extensió permet activar-la o desactivar-la, desactivar-la només al web actual, triar la variant del català, activar el **mode exigent** i decidir si es corregeixen altres llengües. També mostra l'estat de la connexió amb el servidor.
+- Amb text seleccionat, el menú contextual ofereix **Comprova la selecció al corrector web**.
 
-## Dispositius i sincronització
+## Idiomes
 
-La configuració es desa amb `storage.sync` de Chrome → es replica als teus altres dispositius amb el mateix usuari del navegador.
+En **detecció automàtica**, cada text es classifica localment: català (central, valencià o balear), castellà, o anglès/francès/italià/portuguès/alemany. Els textos llargs que no són clars els decideix el detector del servidor. Si tries una variant del català, s'usa sempre per al català; el castellà es continua detectant. «Sempre castellà» força el castellà.
 
-## Editors no compatibles (avui)
+## On funciona
 
-- Google Docs (renderitza el text en `<canvas>`, no exposa elements editables).
-- Notion (canvas-based per al document principal).
-- Editors WYSIWYG dins iframes aïllats per CSP.
+- `<textarea>` i camps de text d'una línia.
+- Editors rics (`contenteditable`): Gmail, Outlook, WhatsApp Web, Slack, Notion, Reddit, LinkedIn…, inclosos els que fan servir *shadow DOM*.
+- Editors dins d'iframes (TinyMCE, CKEditor 4, WordPress clàssic, Moodle).
 
-L'extensió detecta aquests casos i no fa res — no veuràs errors a la consola.
+## On no funciona
+
+- Google Docs, Sheets i Slides: dibuixen el text en un `<canvas>` que cap extensió pot llegir. L'extensió t'avisa i et proposa el corrector web.
+- Camps sensibles (contrasenyes, correus, telèfons, codis…) i editors de codi: s'ignoren expressament. Vegeu [PRIVACY.md](PRIVACY.md).
+
+## Sincronització
+
+La configuració es desa amb `chrome.storage.sync` i es replica als teus altres dispositius amb el mateix perfil del navegador.

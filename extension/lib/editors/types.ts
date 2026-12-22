@@ -1,23 +1,46 @@
-import type { LtMatch } from '../types';
+import type { DisplayMatch } from '../types';
 
+/**
+ * Contract between the content script and an editor integration.
+ *
+ * Adapters are deliberately "dumb": they expose the editor's text, draw the
+ * matches they are given and report clicks. All checking, debouncing, match
+ * shifting and de-overlapping happens in the content script.
+ */
 export interface EditorAdapter {
-  readonly element: Element;
-  /** Return the current text content of the editor. */
-  getText(): string;
-  /** Render underlines for these matches; replaces any existing ones. */
-  setMatches(matches: LtMatch[]): void;
-  /** Apply a replacement at a character offset/length, preserving caret if possible. */
-  applyReplacement(offset: number, length: number, value: string): void;
-  /** Subscribe to text changes (raw, no debounce). Returns unsubscribe fn. */
-  onTextChange(cb: () => void): () => void;
+  /** The element the user types into (textarea, input or editing host). */
+  readonly element: HTMLElement;
+
   /**
-   * Subscribe to clicks on a rendered match.
-   * Receives the match index and a viewport-anchored rect for popup placement.
+   * Plain text as sent to LanguageTool. Offsets of every match refer to this
+   * string. Contenteditable adapters insert a virtual "\n" between block
+   * elements and for <br>, so lines are never glued together.
    */
-  onMatchClick(cb: (matchIndex: number, anchorRect: DOMRect) => void): () => void;
-  /** Tear down all listeners and DOM artifacts. */
+  getText(): string;
+
+  /**
+   * Replace the drawn underlines. Matches arrive sorted by offset and
+   * non-overlapping; out-of-range ones must be ignored silently. Rendering
+   * may be debounced (≤ 80 ms) but must never mutate the user's content.
+   */
+  setMatches(matches: DisplayMatch[]): void;
+
+  /**
+   * Replace `length` chars at `offset` (in getText() coordinates) with
+   * `value`, going through the browser's editing pipeline when possible so
+   * frameworks stay in sync and Ctrl+Z works. Returns false if it could not.
+   */
+  applyReplacement(offset: number, length: number, value: string): boolean;
+
+  /** Fires (debounced ≤ 80 ms) whenever the text may have changed. */
+  onTextChange(cb: () => void): () => void;
+
+  /** Fires when the user clicks on an underlined match. */
+  onMatchClick(cb: (match: DisplayMatch, anchorRect: DOMRect) => void): () => void;
+
+  /** Remove every listener, observer and injected node. Idempotent. */
   destroy(): void;
 }
 
 /** Try to construct an adapter for a given element. Returns null if not handled. */
-export type AdapterFactory = (el: Element) => EditorAdapter | null;
+export type AdapterFactory = (el: HTMLElement) => EditorAdapter | null;

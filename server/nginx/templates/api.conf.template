@@ -1,18 +1,66 @@
-# nginx config rendered at container start by envsubst.
-# Output: /etc/nginx/conf.d/default.conf
+# =============================================================================
+# Corrector Català — standalone nginx (docker compose --profile standalone).
+#
+# Rendered at container start by the nginx image (envsubst on
+# /etc/nginx/templates/*.template -> /etc/nginx/conf.d/*.conf). Only the DOMAIN
+# placeholder is substituted (NGINX_ENVSUBST_FILTER in docker-compose.yml).
+# The output dir must be writable, otherwise the image silently skips the
+# render: that's why ./nginx/conf.d is mounted read-write.
+#
+# Same behaviour as the Plesk server block (server/plesk/): keep both in sync.
+# API only: the landing page is served by the Plesk deployment, not here.
+#
+# add_header gotcha: a location that declares ANY add_header inherits none of
+# the outer ones, so every such location includes security-headers.conf again.
+# =============================================================================
 
-# Rate limit: 30 req/min per IP, burst 10 nodelay.
-limit_req_zone $binary_remote_addr zone=lt:10m rate=30r/m;
+# --- http-context (same names as server/plesk/cc-shared.conf) ----------------
+# Exempt networks skip the nginx limits (LT's own per-IP limit still applies).
+geo $cc_limit_exempt {
+    default        0;
+    127.0.0.1/32   1;
+    ::1/128        1;
+    # 203.0.113.0/24  1;   # example: school behind a shared NAT IP
+}
 
-# CORS allow-list: only echo Origin if it matches a known extension URL or our own domain.
-map $http_origin $cors_ok {
+map $cc_limit_exempt $cc_limit_key {
+    1        "";
+    default  $binary_remote_addr;
+}
+
+# /v2/check counts in cc_check, everything else under /v2/ in cc_meta.
+map $uri $cc_check_key {
+    /v2/check  $cc_limit_key;
+    default    "";
+}
+map $uri $cc_meta_key {
+    /v2/check  "";
+    default    $cc_limit_key;
+}
+
+# 120 r/min + burst 60 for /v2/check: the extension checks after each 700 ms
+# typing pause and one IP is often a whole office/school NAT. Worst first
+# minute (180) stays under LT's own per-IP limit (300/60 s), so nginx answers
+# first with a proper 429. Rationale in docs/INSTALL_SERVER.md.
+limit_req_zone  $cc_check_key zone=cc_check:10m rate=120r/m;
+limit_req_zone  $cc_meta_key  zone=cc_meta:2m   rate=60r/m;
+limit_conn_zone $cc_limit_key zone=cc_conn:5m;
+
+# CORS allow-list: echo Origin only for our extensions and our own sites.
+map $http_origin $cc_cors_ok {
     default                                            "";
     "~^chrome-extension://[a-z]{32}$"                  $http_origin;
     "~^moz-extension://[0-9a-f-]{36}$"                 $http_origin;
+    "~^https://corrector\.damosenelblanco\.com$"       $http_origin;
     "~^https://corrector\.cat$"                        $http_origin;
 }
 
-# HTTP -> HTTPS redirect; only ACME challenge stays on :80
+# "combined" without the query string (no user text in logs).
+log_format cc_noquery '$remote_addr - $remote_user [$time_local] '
+                      '"$request_method $uri $server_protocol" $status $body_bytes_sent '
+                      '"$http_referer" "$http_user_agent"';
+
+# --- HTTP -> HTTPS; only the ACME challenge stays on :80 ----------------------
 server {
     listen 80;
     listen [::]:80;
@@ -27,7 +75,7 @@ server {
     }
 }
 
-# HTTPS API
+# --- HTTPS API ---------------------------------------------------------------
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
@@ -38,18 +86,47 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
     include             /etc/nginx/snippets/ssl.conf;
     include             /etc/nginx/snippets/security-headers.conf;
+    server_tokens       off;
 
     client_max_body_size 256k;
-    gzip on;
-    gzip_proxied any;
-    gzip_types application/json text/plain;
-    gzip_min_length 256;
 
-    access_log /var/log/nginx/api.access.log;
+    gzip            on;
+    gzip_vary       on;
+    gzip_proxied    any;
+    gzip_comp_level 5;
+    gzip_min_length 256;
+    gzip_types      application/json text/plain;
+
+    access_log /var/log/nginx/api.access.log cc_noquery;
     error_log  /var/log/nginx/api.error.log warn;
 
-    # Health for external uptime checks; doesn't hit LT
+    # Upstream settings (inherited by /v2/, which declares none of its own).
+    proxy_http_version 1.1;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    # ONE address only: LT trusts this header (trustXForwardForHeader=true) for
+    # its per-IP limiter; never forward the client-supplied chain.
+    proxy_set_header X-Forwarded-For   $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_connect_timeout 5s;
+    proxy_send_timeout    30s;
+    proxy_read_timeout    30s;     # LT stops a check at 20 s (maxCheckTimeMillis)
+    proxy_buffer_size     32k;
+    proxy_buffers         16 32k;
+    # LT runs with --allow-origin *: drop its CORS headers so only ours remain.
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Allow-Credentials;
+    proxy_hide_header Access-Control-Expose-Headers;
+    proxy_hide_header Access-Control-Max-Age;
+    proxy_hide_header Cache-Control;
+
+    # Health for external uptime checks; doesn't hit LT.
     location = /healthz {
+        access_log off;
+        default_type text/plain;
+        include    /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "no-store" always;
         return 200 "ok\n";
     }
@@ -57,29 +134,58 @@ server {
     # LanguageTool API surface
     location /v2/ {
         if ($request_method = OPTIONS) {
-            add_header Access-Control-Allow-Origin "$cors_ok" always;
+            include    /etc/nginx/snippets/security-headers.conf;
+            add_header Access-Control-Allow-Origin  $cc_cors_ok always;
             add_header Access-Control-Allow-Methods "GET, POST, OPTIONS" always;
             add_header Access-Control-Allow-Headers "Content-Type" always;
-            add_header Access-Control-Max-Age "86400" always;
-            add_header Vary "Origin" always;
-            add_header Content-Length 0;
+            add_header Access-Control-Max-Age       "86400" always;
+            add_header Vary                         "Origin" always;
             return 204;
         }
 
-        add_header Access-Control-Allow-Origin "$cors_ok" always;
-        add_header Vary "Origin" always;
+        limit_req  zone=cc_check burst=60 nodelay;
+        limit_req  zone=cc_meta  burst=30 nodelay;
+        limit_conn cc_conn 20;
+        limit_req_status     429;
+        limit_conn_status    429;
+        limit_req_log_level  info;
+        limit_conn_log_level info;
 
-        limit_req zone=lt burst=10 nodelay;
-        limit_req_status 429;
+        proxy_intercept_errors on;
+        error_page 429 @cc_429;
+        error_page 502 503 504 @cc_unavailable;
+
+        client_body_buffer_size 256k;
+
+        include    /etc/nginx/snippets/security-headers.conf;
+        add_header Access-Control-Allow-Origin   $cc_cors_ok always;
+        add_header Access-Control-Expose-Headers "Retry-After" always;
+        add_header Vary                          "Origin" always;
+        add_header Cache-Control                 "no-store" always;
 
         proxy_pass http://languagetool:8010/v2/;
-        proxy_http_version 1.1;
-        proxy_set_header Host              $host;
-        proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 30s;
-        proxy_connect_timeout 5s;
+    }
+
+    location @cc_429 {
+        default_type application/json;
+        include    /etc/nginx/snippets/security-headers.conf;
+        add_header Retry-After                   "10" always;
+        add_header Access-Control-Allow-Origin   $cc_cors_ok always;
+        add_header Access-Control-Expose-Headers "Retry-After" always;
+        add_header Vary                          "Origin" always;
+        add_header Cache-Control                 "no-store" always;
+        return 429 '{"error":"rate_limited","message":"Massa peticions seguides. Torna-ho a provar en uns segons.","retryAfter":10}\n';
+    }
+
+    location @cc_unavailable {
+        default_type application/json;
+        include    /etc/nginx/snippets/security-headers.conf;
+        add_header Retry-After                   "30" always;
+        add_header Access-Control-Allow-Origin   $cc_cors_ok always;
+        add_header Access-Control-Expose-Headers "Retry-After" always;
+        add_header Vary                          "Origin" always;
+        add_header Cache-Control                 "no-store" always;
+        return 503 '{"error":"unavailable","message":"El servei de correcció no està disponible ara mateix. Torna-ho a provar en uns segons.","retryAfter":30}\n';
     }
 
     # Anything else: 404 (don't leak server info)

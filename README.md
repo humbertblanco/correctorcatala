@@ -21,11 +21,13 @@
 
 ## Què fa
 
-- Subratlla errors d'ortografia i gramàtica mentre escrius — a `<textarea>`, camps de cerca, comentaris, composers (Reddit, Twitter, Gmail, WhatsApp Web…).
-- **Detecta automàticament la variant**: estàndard, valencià, balear, o castellà. També es pot triar manualment per origen.
-- **Privat per disseny**: no usa cap analítica, cookies de tercers, ni rastrejadors. El text només va al servidor que tu trïis.
-- **Diccionari personal** i **llista de dominis desactivats**, sincronitzats entre dispositius.
-- **Mode fosc** automàtic.
+- Subratlla errors mentre escrius a `<textarea>`, camps de text i editors rics (Gmail, Outlook, WhatsApp Web, Slack, Notion, Reddit, LinkedIn…), també dins d'**iframes** (TinyMCE, CKEditor, WordPress, Moodle) i de **shadow DOM**.
+- **Colors per tipus d'error**: vermell (ortografia), ambre (gramàtica), blau (estil). Els subratllats **segueixen el text** mentre escrius.
+- Clica un error per aplicar un suggeriment (**Ctrl+Z** el desfà), afegir la paraula al diccionari, ignorar-lo aquí o **desactivar la regla**.
+- **Detecta la llengua i la variant**: català central, valencià, balear, castellà, i també anglès, francès, italià, portuguès i alemany (opcional). Es pot fixar la variant.
+- **Ràpid i lleuger**: només torna a enviar els paràgrafs que canvien; si el servidor va carregat, espera i reintenta sol.
+- **Privat per disseny**: sense analítiques, cookies ni rastrejadors. Mai llegeix contrasenyes, correus, telèfons, codis ni dades de pagament. El text només va al servidor que triïs.
+- **Mode exigent**, **diccionari personal**, **regles i webs desactivats**, sincronitzats entre dispositius. Mode fosc automàtic.
 - Codi obert AGPLv3.
 
 ## Com funciona
@@ -35,9 +37,9 @@ L'extensió captura el text, l'envia per HTTPS al servidor de [LanguageTool](htt
 ```
 ┌─────────────────┐         ┌──────────────────┐         ┌──────────────┐
 │ Content script  │ message │ Service worker   │  HTTPS  │ corrector.   │
-│ (per pestanya)  │────────▶│ (background)     │────────▶│ damosenel    │
-│ - editors       │  Match[]│ - cau LRU        │  JSON   │ blanco.com   │
-│ - subratllats   │◀────────│ - debounce/abort │◀────────│ (LT)         │
+│ (per marc)      │────────▶│ (background)     │────────▶│ damosenel    │
+│ - editors       │  Match[]│ - cau/paràgraf   │  JSON   │ blanco.com   │
+│ - subratllats   │◀────────│ - 429 i reintent │◀────────│ (LT 6.7)     │
 └─────────────────┘         └──────────────────┘         └──────────────┘
 ```
 
@@ -54,7 +56,7 @@ Detalls tècnics complets a [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Desenvolupament
 
-Cal Node ≥ 20 i `pnpm`.
+Cal Node ≥ 20 i `pnpm` (`corepack enable`).
 
 ```bash
 git clone https://github.com/humbertblanco/correctorcatala.git
@@ -63,7 +65,8 @@ pnpm install
 
 pnpm dev               # arrenca Chromium amb hot-reload de l'extensió
 pnpm build             # build de producció
-pnpm test              # tests del detector de variant (vitest)
+pnpm test              # proves unitàries (vitest)
+pnpm e2e               # proves E2E amb Playwright (servidor LT simulat)
 pnpm zip               # genera el ZIP per pujar al Chrome Web Store
 ```
 
@@ -79,12 +82,12 @@ cp .env.example .env   # edita DOMAIN i EMAIL_FOR_LE
 
 ## Estat del projecte
 
-- ✅ Backend en producció a `https://corrector.damosenelblanco.com`
-- ✅ Extensió Chrome MV3 funcional (Catalan + Castellà)
+- ✅ Backend en producció a `https://corrector.damosenelblanco.com` (LanguageTool 6.7 + fastText)
+- ✅ Extensió Chrome MV3 v0.3 (català, castellà i altres llengües)
 - ✅ Landing pública (CA + ES) amb demo en viu
-- ✅ Tests automatitzats per al detector de variant
+- ✅ Proves unitàries i E2E, CI a GitHub Actions
 - ⏳ Submissió al Chrome Web Store
-- ⏳ Build de Firefox
+- ⏳ Build de Firefox publicada
 
 Vegeu [CHANGELOG.md](CHANGELOG.md) per a l'històric complet.
 

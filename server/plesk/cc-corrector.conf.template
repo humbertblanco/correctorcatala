@@ -7,12 +7,30 @@
 # template then reads). Driving that DB without the panel is brittle. So we
 # bypass it: a server block in /etc/nginx/conf.d/ that's loaded *before*
 # zz010_psa_nginx.conf (alphabetical), winning SNI for our hostname while
-# Plesk continues to manage TLS certificates and renewals at $CERT_FILE.
+# Plesk continues to manage TLS certificates (and renewals) in its own cert file.
 #
-# Render this template via envsubst, then drop into /etc/nginx/conf.d/.
-# Variables: $DOMAIN, $LISTEN_IP, $CERT_FILE, $UPSTREAM_PORT, $LOG_DIR.
-# Use server/plesk/plesk-deploy.sh for a one-shot install.
+# Rendered by server/plesk/plesk-deploy.sh with a restricted envsubst: only the
+# dollar-brace placeholders DOMAIN, LISTEN_IP, CERT_FILE, UPSTREAM_PORT,
+# LOG_DIR, LANDING_DIR and CONFIG_ID are replaced; nginx's own lowercase
+# variables are left alone. (Don't write those placeholders in comments: they
+# would be substituted there too.)
+# Needs the http-context names from cc-shared.conf (cc_* zones, $cc_cors_ok,
+# $cc_check_key/$cc_meta_key). Those may be referenced before they are defined
+# (this file loads first: cc-corrector < cc-shared); a log_format may not, so
+# it is defined right here, above the server blocks.
+#
+# add_header gotcha: a location that declares ANY add_header inherits none of
+# the outer ones. That's why the security headers are repeated in every
+# location (and in the OPTIONS `if`). Keep the copies in sync.
 # =============================================================================
+
+# http context. Same fields and order as nginx's "combined" (Plesk's log tools
+# keep parsing it), but "$request_method $uri $server_protocol" instead of
+# "$request": the query string is never written, so `GET /v2/check?text=...`
+# can't leave user text in the logs (docs/PRIVACY.md: we don't store texts).
+log_format cc_noquery '$remote_addr - $remote_user [$time_local] '
+                      '"$request_method $uri $server_protocol" $status $body_bytes_sent '
+                      '"$http_referer" "$http_user_agent"';
 
 # HTTP -> HTTPS, but keep ACME challenges working for cert renewal.
 server {
@@ -41,16 +59,60 @@ server {
     ssl_certificate     "${CERT_FILE}";
     ssl_certificate_key "${CERT_FILE}";
 
-    access_log ${LOG_DIR}/proxy_access_ssl_log;
+    # cc_noquery = "combined" minus the query string (defined at the top).
+    access_log ${LOG_DIR}/proxy_access_ssl_log cc_noquery;
     error_log  ${LOG_DIR}/proxy_error_log warn;
 
-    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-    add_header X-Content-Type-Options    "nosniff"   always;
-    add_header X-Frame-Options           "DENY"      always;
-    add_header Referrer-Policy           "no-referrer" always;
     server_tokens off;
 
+    # LT's maxTextLength is 50 000 chars; form-encoded that fits in 256 KB.
     client_max_body_size 256k;
+
+    # --- Compression (text/html is always included when gzip is on) ---------
+    gzip            on;
+    gzip_vary       on;
+    gzip_proxied    any;
+    gzip_comp_level 5;
+    gzip_min_length 256;
+    gzip_types      application/json text/plain text/css application/javascript
+                    text/javascript image/svg+xml application/manifest+json;
+    # Brotli only if this nginx has the module (check: nginx -V 2>&1 | grep -i brotli).
+    # Not enabled here on purpose: an unknown directive would fail `nginx -t`.
+
+    # --- Upstream: LanguageTool on localhost --------------------------------
+    # Set at server level: proxy_set_header / proxy_hide_header are inherited
+    # only by locations that declare none of their own (ours don't).
+    proxy_http_version 1.1;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    # Exactly ONE address: the TCP peer. Never $proxy_add_x_forwarded_for:
+    # LT runs with trustXForwardForHeader=true and keys its per-IP limiter on
+    # this header, so a client-supplied chain would let anyone spoof an IP.
+    proxy_set_header X-Forwarded-For   $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_connect_timeout 5s;
+    proxy_send_timeout    30s;
+    # LT gives up on a check after maxCheckTimeMillis (20 s) and answers with
+    # an error itself; 30 s leaves room for time spent in LT's work queue.
+    proxy_read_timeout    30s;
+    # Long texts produce large JSON; keep it in memory, not in temp files.
+    proxy_buffer_size     32k;
+    proxy_buffers         16 32k;
+    # LT runs with --allow-origin * and would send its own CORS headers next
+    # to ours (two ACAO headers = browsers reject the response). Strip them.
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Allow-Credentials;
+    proxy_hide_header Access-Control-Expose-Headers;
+    proxy_hide_header Access-Control-Max-Age;
+    proxy_hide_header Cache-Control;
+
+    # Security headers for responses produced at server level (400, 497...).
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options    "nosniff"     always;
+    add_header X-Frame-Options           "DENY"        always;
+    add_header Referrer-Policy           "no-referrer" always;
 
     # Mirror Plesk's ACME path so its built-in renewal keeps working.
     location ^~ /.well-known/acme-challenge/ {
@@ -62,51 +124,125 @@ server {
         allow all;
     }
 
+    # Uptime checks; doesn't hit LT. X-Corrector-Config lets plesk-deploy.sh
+    # prove that the config it just installed is the one nginx is serving.
     location = /healthz {
-        add_header Cache-Control "no-store" always;
+        access_log off;
         default_type text/plain;
+        add_header Cache-Control             "no-store" always;
+        add_header X-Corrector-Config        "${CONFIG_ID}" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options    "nosniff" always;
         return 200 "ok\n";
     }
 
+    # --- LanguageTool API ----------------------------------------------------
+    # One location for all of /v2/. The rate-limit bucket is picked by URI in
+    # cc-shared.conf ($cc_check_key for /v2/check, $cc_meta_key otherwise).
+    # Backward compatible: extension 0.1/0.2 use POST /v2/check and
+    # GET /v2/languages, both unchanged.
     location /v2/ {
+        # CORS preflight, answered here (LT never sees it; not rate-limited).
         if ($request_method = OPTIONS) {
-            add_header Access-Control-Allow-Origin "$cc_cors_ok" always;
+            add_header Access-Control-Allow-Origin  $cc_cors_ok always;
             add_header Access-Control-Allow-Methods "GET, POST, OPTIONS" always;
             add_header Access-Control-Allow-Headers "Content-Type" always;
-            add_header Access-Control-Max-Age "86400" always;
-            add_header Vary "Origin" always;
-            add_header Content-Length 0;
+            add_header Access-Control-Max-Age       "86400" always;
+            add_header Vary                         "Origin" always;
+            add_header Strict-Transport-Security    "max-age=31536000; includeSubDomains" always;
+            add_header X-Content-Type-Options       "nosniff" always;
+            add_header X-Frame-Options              "DENY" always;
+            add_header Referrer-Policy              "no-referrer" always;
             return 204;
         }
 
-        add_header Access-Control-Allow-Origin "$cc_cors_ok" always;
-        add_header Vary "Origin" always;
+        limit_req  zone=cc_check burst=60 nodelay;
+        limit_req  zone=cc_meta  burst=30 nodelay;
+        limit_conn cc_conn 20;
+        limit_req_status     429;
+        limit_conn_status    429;
+        # Rejections are already visible as 429 in the access log; don't also
+        # write an error-log line per rejected request (disk is tight).
+        limit_req_log_level  info;
+        limit_conn_log_level info;
 
-        limit_req zone=cc_lt burst=10 nodelay;
-        limit_req_status 429;
+        # 429 from nginx OR from LT -> JSON + Retry-After + CORS (@cc_429).
+        # 502/503/504 (LT restarting, queue full, timeout) -> @cc_unavailable.
+        # proxy_intercept_errors only touches codes that have an error_page.
+        proxy_intercept_errors on;
+        error_page 429 @cc_429;
+        error_page 502 503 504 @cc_unavailable;
+
+        # Keep request bodies (up to client_max_body_size) in memory.
+        client_body_buffer_size 256k;
+
+        add_header Access-Control-Allow-Origin   $cc_cors_ok always;
+        add_header Access-Control-Expose-Headers "Retry-After" always;
+        add_header Vary                          "Origin" always;
+        add_header Cache-Control                 "no-store" always;
+        add_header Strict-Transport-Security     "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options        "nosniff" always;
+        add_header X-Frame-Options               "DENY" always;
+        add_header Referrer-Policy               "no-referrer" always;
 
         proxy_pass http://127.0.0.1:${UPSTREAM_PORT}/v2/;
-        proxy_http_version 1.1;
-        proxy_set_header Host              $host;
-        proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 30s;
-        proxy_connect_timeout 5s;
     }
 
-    # Public landing page + extension download served as static files.
-    # Files live at /opt/corrector/landing/ on the VPS (sync'd from repo).
+    location @cc_429 {
+        default_type application/json;
+        add_header Retry-After                   "10" always;
+        add_header Access-Control-Allow-Origin   $cc_cors_ok always;
+        add_header Access-Control-Expose-Headers "Retry-After" always;
+        add_header Vary                          "Origin" always;
+        add_header Cache-Control                 "no-store" always;
+        add_header Strict-Transport-Security     "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options        "nosniff" always;
+        add_header X-Frame-Options               "DENY" always;
+        add_header Referrer-Policy               "no-referrer" always;
+        return 429 '{"error":"rate_limited","message":"Massa peticions seguides. Torna-ho a provar en uns segons.","retryAfter":10}\n';
+    }
+
+    location @cc_unavailable {
+        default_type application/json;
+        add_header Retry-After                   "30" always;
+        add_header Access-Control-Allow-Origin   $cc_cors_ok always;
+        add_header Access-Control-Expose-Headers "Retry-After" always;
+        add_header Vary                          "Origin" always;
+        add_header Cache-Control                 "no-store" always;
+        add_header Strict-Transport-Security     "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options        "nosniff" always;
+        add_header X-Frame-Options               "DENY" always;
+        add_header Referrer-Policy               "no-referrer" always;
+        return 503 '{"error":"unavailable","message":"El servei de correcció no està disponible ara mateix. Torna-ho a provar en uns segons.","retryAfter":30}\n';
+    }
+
+    # --- Public landing page + extension download (static files) -----------
+    # Synced from the repo's landing/ (LANDING_DIR, default /opt/corrector/landing).
     location / {
-        root /opt/corrector/landing;
+        root  ${LANDING_DIR};
         index index.html;
         try_files $uri $uri/ =404;
+        charset utf-8;
 
-        # Aggressive cache for static, except index.html (so updates appear fast).
-        location ~* \.(zip|svg|png|css|js)$ {
-            root /opt/corrector/landing;
+        # Default for HTML, CSS, JS and extension.zip: always revalidate
+        # (`Cache-Control: no-cache` + ETag/Last-Modified -> cheap 304s).
+        # extension.zip keeps the same name across releases: with the old
+        # 7-day cache, people downloaded a stale build after an update.
+        expires -1;
+
+        # Landing only (not /v2/): one inline <script> + inline <style>, the
+        # demo calls /v2/check same-origin, no third-party resources.
+        add_header Content-Security-Policy   "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header Permissions-Policy        "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options    "nosniff" always;
+        add_header X-Frame-Options           "DENY" always;
+        add_header Referrer-Policy           "no-referrer" always;
+
+        # Images and fonts rarely change: 7 days. No add_header in here, so
+        # the headers above are inherited (`expires` is not add_header).
+        location ~* \.(?:png|jpe?g|gif|webp|avif|ico|svg|woff2?)$ {
             expires 7d;
-            add_header Cache-Control "public, max-age=604800";
         }
     }
 }

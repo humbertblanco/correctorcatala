@@ -1,24 +1,52 @@
 import { defineBackground } from 'wxt/utils/define-background';
-import { check, fetchLanguages, HttpError, NetworkError } from '../lib/api';
-import { LruCache } from '../lib/cache';
+import { fetchLanguages } from '../lib/api';
+import { filterMatches } from '../lib/checker';
+import { CheckFailure, CheckService } from '../lib/check-service';
+import { t } from '../lib/i18n';
 import { onMessage } from '../lib/messaging';
-import { getSettings, setSettings } from '../lib/settings';
-import type { LtMatch, Message } from '../lib/types';
+import { getSettings, onSettingsChanged, setSettings } from '../lib/settings';
+import type { Message, Settings } from '../lib/types';
+
+const MENU_ID = 'cc-open-web';
+const WEB_TEXT_LIMIT = 4000;
 
 export default defineBackground({
   type: 'module',
   main() {
-    const cache = new LruCache(50);
+    const service = new CheckService();
+
+    // Settings are read on every check; keep a warm copy instead of hitting
+    // chrome.storage for each keystroke pause.
+    let settingsPromise: Promise<Settings> = getSettings();
+    onSettingsChanged(s => {
+      settingsPromise = Promise.resolve(s);
+    });
+
+    chrome.runtime.onInstalled.addListener(() => {
+      chrome.contextMenus.removeAll(() => {
+        chrome.contextMenus.create({
+          id: MENU_ID,
+          title: t('menu_open_web'),
+          contexts: ['selection'],
+        });
+      });
+    });
+
+    chrome.contextMenus.onClicked.addListener(async info => {
+      if (info.menuItemId !== MENU_ID) return;
+      const settings = await settingsPromise;
+      const text = (info.selectionText ?? '').slice(0, WEB_TEXT_LIMIT);
+      const base = settings.serverUrl.replace(/\/+$/, '');
+      await chrome.tabs.create({ url: text ? `${base}/#text=${encodeURIComponent(text)}` : `${base}/` });
+    });
 
     onMessage(async (msg): Promise<Message | undefined> => {
       switch (msg.type) {
         case 'check':
-          return await handleCheck(msg);
+          return handleCheck(msg);
 
-        case 'settings:get': {
-          const settings = await getSettings();
-          return { type: 'settings:get:result', settings };
-        }
+        case 'settings:get':
+          return { type: 'settings:get:result', settings: await settingsPromise };
 
         case 'settings:set':
           await setSettings(msg.patch);
@@ -33,78 +61,59 @@ export default defineBackground({
           return { type: 'dict:added' };
         }
 
+        case 'rule:disable': {
+          const settings = await getSettings();
+          if (msg.ruleId && !settings.disabledRules.includes(msg.ruleId)) {
+            await setSettings({ disabledRules: [...settings.disabledRules, msg.ruleId] });
+          }
+          return { type: 'rule:disabled' };
+        }
+
         case 'test:server':
-          return await handleTest(msg);
+          return handleTest(msg.serverUrl);
+
+        case 'stats:get':
+          return { type: 'stats:result', stats: { ...service.stats } };
 
         default:
           return undefined;
       }
     });
 
-    async function handleCheck(
-      msg: Extract<Message, { type: 'check' }>,
-    ): Promise<Message> {
-      const settings = await getSettings();
-      const variant = msg.variantHint ?? 'ca-ES';
-
-      if (!settings.enabled) {
-        return { type: 'check:result', matches: [], variant };
-      }
-
-      const cached = await cache.get(msg.text, variant);
-      if (cached) {
-        return {
-          type: 'check:result',
-          matches: filterByDict(cached, settings.customDict, msg.text),
-          variant,
-        };
-      }
-
+    async function handleCheck(msg: Extract<Message, { type: 'check' }>): Promise<Message> {
+      const settings = await settingsPromise;
+      if (!settings.enabled) return { type: 'check:result', matches: [], language: msg.language };
       try {
-        const matches = await check({
+        const req: Parameters<CheckService['run']>[0] = {
           serverUrl: settings.serverUrl,
           text: msg.text,
-          variant,
-        });
-        await cache.set(msg.text, variant, matches);
+          language: msg.language,
+          picky: settings.picky,
+        };
+        if (msg.language === 'auto') req.preferredVariants = msg.preferredVariants ?? 'ca-ES,en-US';
+        const out = await service.run(req);
         return {
           type: 'check:result',
-          matches: filterByDict(matches, settings.customDict, msg.text),
-          variant,
+          matches: filterMatches(out.matches, msg.text, settings.customDict, settings.disabledRules),
+          language: out.language,
         };
       } catch (err) {
-        if (err instanceof HttpError) {
-          return {
-            type: 'check:error',
-            reason: err.status === 429 ? 'rate-limit' : 'unknown',
-            status: err.status,
-          };
-        }
-        if (err instanceof NetworkError) {
-          return { type: 'check:error', reason: 'network' };
-        }
-        return { type: 'check:error', reason: 'unknown' };
+        const f = err instanceof CheckFailure ? err : new CheckFailure('unknown');
+        const res: Message = { type: 'check:error', reason: f.reason };
+        if (f.status !== undefined) res.status = f.status;
+        if (f.retryAfterMs !== undefined) res.retryAfterMs = f.retryAfterMs;
+        return res;
       }
     }
 
-    async function handleTest(
-      msg: Extract<Message, { type: 'test:server' }>,
-    ): Promise<Message> {
+    async function handleTest(serverUrl: string): Promise<Message> {
+      const t0 = Date.now();
       try {
-        const langs = await fetchLanguages(msg.serverUrl);
-        return { type: 'test:server:result', ok: true, languages: langs };
+        const languages = await fetchLanguages(serverUrl);
+        return { type: 'test:server:result', ok: true, languages, latencyMs: Date.now() - t0 };
       } catch (err) {
         return { type: 'test:server:result', ok: false, error: (err as Error).message };
       }
-    }
-
-    function filterByDict(matches: LtMatch[], dict: string[], text: string): LtMatch[] {
-      if (dict.length === 0) return matches;
-      const lower = new Set(dict.map(w => w.toLowerCase()));
-      return matches.filter(m => {
-        const word = text.slice(m.offset, m.offset + m.length).toLowerCase();
-        return !lower.has(word);
-      });
     }
   },
 });

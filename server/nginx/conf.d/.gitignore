@@ -1,0 +1,3 @@
+# Rendered at container start from ../templates/*.template (standalone mode),
+# plus bootstrap.sh's temporary _bootstrap.conf. Never commit them.
+*.conf

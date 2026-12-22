@@ -8,30 +8,63 @@ name: corrector
 #  2. --profile standalone: also runs nginx + certbot (TLS via Let's Encrypt webroot)
 #     for a clean VPS where Docker fully owns ports 80/443.
 
+# Rotate container logs: Docker's json-file driver keeps them forever by default.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   languagetool:
-    image: ${LANGUAGETOOL_IMAGE:-erikvl87/languagetool:latest}
+    # Pin the image. A floating tag (`latest`) makes `docker compose pull` jump
+    # to a new LT version and download ~1 GB without warning.
+    # Production should pin the exact digest it runs (see .env.example):
+    #   LANGUAGETOOL_IMAGE=erikvl87/languagetool@sha256:<digest>
+    # Default: last 6.7 build (the version production has been validated on).
+    image: ${LANGUAGETOOL_IMAGE:-erikvl87/languagetool:6.7-dockerupdate-4}
     container_name: cc-lt
     restart: unless-stopped
     ports:
+      # Keep 127.0.0.1: LT trusts X-Forwarded-For (below), so it must only be
+      # reachable through our nginx, which overwrites that header.
       - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-8010}:8010"
     expose:
       - "8010"
     environment:
       Java_Xms: ${JAVA_XMS:-1g}
       Java_Xmx: ${JAVA_XMX:-4g}
+      # The image writes every `langtool_<key>` as `<key>=<value>` into LT's
+      # config.properties. Keep key names exact: LT can refuse to start on an
+      # unknown key. All keys below exist in LT 6.7.
       langtool_maxTextLength: "50000"
-      langtool_maxCheckThreads: "8"
+      langtool_maxCheckThreads: "${LT_MAX_CHECK_THREADS:-8}"
+      # Reject (503) instead of queueing forever when overloaded.
+      langtool_maxWorkQueueSize: "${LT_MAX_WORK_QUEUE_SIZE:-64}"
+      # Give up on a single check after 20 s (nginx proxy_read_timeout is 30 s).
+      langtool_maxCheckTimeMillis: "${LT_MAX_CHECK_TIME_MILLIS:-20000}"
+      # Sentence-level result cache. The extension re-sends the whole text after
+      # every typing pause, so unchanged sentences are answered from cache.
+      langtool_cacheSize: "${LT_CACHE_SIZE:-20000}"
+      langtool_cacheTTLSeconds: "${LT_CACHE_TTL_SECONDS:-900}"
       langtool_pipelineCaching: "true"
       langtool_pipelinePrewarming: "true"
-      langtool_requestLimit: "120"
+      # Behind nginx every request comes from the proxy/docker gateway IP, which
+      # turned LT's per-IP limit into ONE global limit for all users. With this,
+      # LT keys its limiter on X-Forwarded-For, which our nginx sets to the real
+      # client IP ($remote_addr, single value, not spoofable).
+      langtool_trustXForwardForHeader: "true"
+      # Per real client IP. Higher than nginx's worst first minute (60 burst +
+      # 120/min = 180), so nginx is the gate and this is only a backstop.
+      langtool_requestLimit: "${LT_REQUEST_LIMIT:-300}"
       langtool_requestLimitPeriodInSeconds: "60"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8010/v2/languages | grep -q ca-ES || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 60s
+      start_period: 90s
+    logging: *default-logging
     networks:
       - cc
 
@@ -44,7 +77,9 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      # Read-write on purpose: the image renders templates/*.template into this
+      # directory at start and silently skips the render if it is read-only.
+      - ./nginx/conf.d:/etc/nginx/conf.d
       - ./nginx/snippets:/etc/nginx/snippets:ro
       - ./nginx/templates:/etc/nginx/templates:ro
       - ./certbot/www:/var/www/certbot:ro
@@ -52,9 +87,18 @@ services:
       - ./logs/nginx:/var/log/nginx
     environment:
       DOMAIN: ${DOMAIN}
+      # Only substitute DOMAIN in the templates (never nginx's own variables).
+      NGINX_ENVSUBST_FILTER: "^DOMAIN$$"
+    # Reload every 6 h so certificates renewed by the certbot service are picked
+    # up (nginx keeps the old certificate in memory until it reloads).
+    command: ["/bin/sh", "-c", "while :; do sleep 21600 & wait $${!}; nginx -s reload; done & exec /docker-entrypoint.sh nginx -g 'daemon off;'"]
     depends_on:
       languagetool:
         condition: service_healthy
+        # Restart nginx when LT is recreated (update.sh), so it re-resolves the
+        # `languagetool` hostname instead of proxying to the old container IP.
+        restart: true
+    logging: *default-logging
     networks:
       - cc
 
@@ -67,6 +111,7 @@ services:
       - ./certbot/www:/var/www/certbot
       - ./certbot/conf:/etc/letsencrypt
     entrypoint: /bin/sh -c "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"
+    logging: *default-logging
     networks:
       - cc
 

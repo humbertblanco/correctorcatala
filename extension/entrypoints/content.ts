@@ -1,395 +1,475 @@
 import { defineContentScript } from 'wxt/utils/define-content-script';
-import { createAdapter, EDITOR_SELECTOR, type EditorAdapter } from '../lib/editors';
-import { detectVariant } from '../lib/dialect-detect';
+import { createAdapter, resolveEditable, type EditorAdapter } from '../lib/editors';
+import { decideLanguage, isWantedLanguage } from '../lib/language';
+import { deoverlap, ignoreKey, shiftMatches, toDisplayMatches } from '../lib/matches';
 import { sendToBackground } from '../lib/messaging';
-import { getSettings, isDomainDisabled, onSettingsChanged, resolveVariant, setSettings } from '../lib/settings';
+import { getSettings, isDomainDisabled, onSettingsChanged, setSettings } from '../lib/settings';
 import { SuggestionCard } from '../components/SuggestionCard';
 import { Toast } from '../components/Toast';
 import { StatusIndicator } from '../components/StatusIndicator';
-import { t } from '../lib/i18n';
-import type { LtMatch, Message, ResolvedVariant, Settings } from '../lib/types';
+import { t, type MessageKey } from '../lib/i18n';
+import type { CheckErrorReason, DisplayMatch, Message, Settings } from '../lib/types';
 
-// Pages where the document body is rendered as canvas / a sandboxed iframe and
-// no Chrome extension can intercept text. We surface a friendly toast on these
-// instead of failing silently.
-const UNSUPPORTED_HOSTS: RegExp[] = [
-  /^docs\.google\.com$/,            // Google Docs / Sheets / Slides
-  /^(www\.)?notion\.so$/,           // Notion main editor (canvas)
-  /^[^.]+\.notion\.site$/,          // Notion published sites with editor
-];
+// Google Docs/Sheets/Slides draw text on a canvas: no extension can read it.
+// (Notion is NOT here: its blocks are ordinary contenteditable elements.)
+const UNSUPPORTED_HOSTS: RegExp[] = [/^docs\.google\.com$/];
 
-const DEBOUNCE_MS = 700;
+/** Pause after the last keystroke before checking. */
+const DEBOUNCE_MS = 550;
+/** Shorter pause once a word/sentence is finished. */
+const DEBOUNCE_BOUNDARY_MS = 250;
 const MIN_TEXT_LEN = 4;
 const MAX_TEXT_LEN = 50_000;
-// 5 s grace after blur before tearing down an adapter — long enough for the
-// user to click a suggestion popup that briefly takes focus from the editor.
+/** Keep an adapter this long after blur so the suggestion card stays usable. */
 const FOCUS_GRACE_MS = 5_000;
-// Throttling for the global removal-observer (we only use it for cleanup now).
-const MUTATION_BATCH_MS = 250;
-// Run the orphan sweep at most every Nth processed batch to keep the cost
-// bounded. Picking off mounted-then-unmounted SPA nodes the removed-nodes
-// branch may have missed.
-const SWEEP_EVERY_N_BATCHES = 10;
+const NETWORK_RETRY_BASE_MS = 3_000;
+const NETWORK_RETRY_MAX_MS = 60_000;
+const MAX_NETWORK_RETRIES = 5;
+const ERROR_TOAST_INTERVAL_MS = 60_000;
+
+interface EditorState {
+  adapter: EditorAdapter;
+  /** Matches currently drawn; offsets refer to `matchesText`. */
+  matches: DisplayMatch[];
+  matchesText: string;
+  seq: number;
+  timer: number | null;
+  retryTimer: number | null;
+  networkRetries: number;
+  ignored: Set<string>;
+  unsubs: (() => void)[];
+}
 
 export default defineContentScript({
   matches: ['<all_urls>'],
   runAt: 'document_idle',
-  allFrames: false,
-  async main(ctx) {
-    const initialSettings = await getSettings();
-    if (!initialSettings.enabled) return;
-    if (isDomainDisabled(initialSettings, location.hostname)) return;
+  // Editors often live in iframes (TinyMCE, CKEditor 4, WordPress classic,
+  // Moodle, webmail). about:blank / srcdoc frames need the origin fallback.
+  allFrames: true,
+  matchAboutBlank: true,
+  matchOriginAsFallback: true,
 
-    const origin = location.origin;
-    let currentSettings: Settings = initialSettings;
+  main(ctx) {
+    const isTop = window.top === window;
+    // about:blank / srcdoc frames have no origin of their own: use the embedder's.
+    const origin = location.origin !== 'null' ? location.origin : (location.ancestorOrigins?.[0] ?? 'null');
+    const hostname = location.hostname || hostOf(origin);
+    const states = new Map<HTMLElement, EditorState>();
+    const detachTimers = new Map<HTMLElement, number>();
+    let settings: Settings | null = null;
+    let settingsLoading: Promise<Settings> | null = null;
+    let active = true; // enabled and not disabled for this domain
+    let epoch = 0; // bumped on every settings change → forces re-checks
     let card: SuggestionCard | null = null;
+    let cardOwner: HTMLElement | null = null;
     let status: StatusIndicator | null = null;
-    let lastNetworkErrorToast = 0;
-    const adapters = new Map<Element, AdapterState>();
-    const ignoredHere = new WeakMap<Element, Set<string>>();
-    const detachTimers = new Map<Element, number>();
-    const initialCheckTimers = new Map<Element, number>();
-    let batchCount = 0;
+    const lastToastAt: Partial<Record<CheckErrorReason | 'too-long', number>> = {};
 
-    interface AdapterState {
-      adapter: EditorAdapter;
-      lastCheckedText: string;
-      timer: number | null;
-      currentMatches: LtMatch[];
-      variant: ResolvedVariant;
-      unsubChange: () => void;
-      unsubClick: () => void;
+    // ---- Settings ------------------------------------------------------------
+    // Loaded lazily on the first focus of an editor: most frames (ads, embeds)
+    // never see one, so they never touch chrome.storage.
+
+    function loadSettings(): Promise<Settings> {
+      if (settings) return Promise.resolve(settings);
+      settingsLoading ??= getSettings().then(s => {
+        applySettings(s);
+        return s;
+      });
+      return settingsLoading;
+    }
+
+    function applySettings(s: Settings): void {
+      settings = s;
+      active = s.enabled && !isDomainDisabled(s, hostname);
     }
 
     const unsubSettings = onSettingsChanged(s => {
-      currentSettings = s;
-      if (!s.enabled || isDomainDisabled(s, location.hostname)) {
+      const wasActive = active;
+      applySettings(s);
+      epoch++;
+      if (!active) {
         teardownAll();
-      } else {
-        for (const state of adapters.values()) {
-          scheduleCheck(state, true);
-        }
+        return;
       }
+      if (!wasActive) {
+        // Re-enabled: pick up the editor that has focus right now.
+        void maybeAttach(deepActiveElement());
+      }
+      for (const st of states.values()) scheduleCheck(st, 0);
     });
 
+    // ---- UI singletons -------------------------------------------------------
+
     function ensureCard(): SuggestionCard {
-      if (!card) card = new SuggestionCard();
+      card ??= new SuggestionCard();
       return card;
     }
 
     function ensureStatus(): StatusIndicator {
-      if (!status) status = new StatusIndicator();
+      status ??= new StatusIndicator();
       return status;
     }
 
-    function maybeShowNetworkErrorToast(): void {
+    function toastOnce(reason: CheckErrorReason | 'too-long', titleKey: MessageKey, bodyKey: MessageKey): void {
+      if (!isTop && reason !== 'too-long') return; // one toast per tab is enough
       const now = Date.now();
-      // Rate-limit: don't spam if the user is typing while offline.
-      if (now - lastNetworkErrorToast < 30_000) return;
-      lastNetworkErrorToast = now;
-      new Toast({
-        title: t('error_offline'),
-        body: t('toast_offline_body'),
-        onDismiss: () => {},
-      });
+      if (now - (lastToastAt[reason] ?? 0) < ERROR_TOAST_INTERVAL_MS) return;
+      lastToastAt[reason] = now;
+      new Toast({ title: t(titleKey), body: t(bodyKey), onDismiss: () => {} });
     }
 
-    function attach(el: Element): void {
-      if (adapters.has(el)) return;
+    // ---- Attach / detach -------------------------------------------------------
+
+    async function maybeAttach(target: EventTarget | null): Promise<void> {
+      const el = resolveEditable(target);
+      if (!el) return;
+      const pending = detachTimers.get(el);
+      if (pending) {
+        window.clearTimeout(pending);
+        detachTimers.delete(el);
+      }
+      if (states.has(el)) return;
+      await loadSettings();
+      if (!active || states.has(el) || !el.isConnected) return;
       const adapter = createAdapter(el);
       if (!adapter) return;
 
-      const state: AdapterState = {
+      const st: EditorState = {
         adapter,
-        lastCheckedText: '',
+        matches: [],
+        matchesText: adapter.getText(),
+        seq: 0,
         timer: null,
-        currentMatches: [],
-        variant: 'ca-ES',
-        unsubChange: () => {},
-        unsubClick: () => {},
+        retryTimer: null,
+        networkRetries: 0,
+        ignored: new Set(),
+        unsubs: [],
       };
-      adapters.set(el, state);
-
-      state.unsubChange = adapter.onTextChange(() => scheduleCheck(state, false));
-      state.unsubClick = adapter.onMatchClick((idx, rect) => showCardForMatch(state, idx, rect));
-
-      // Kick off a first check after a small settle delay. Track the timer so
-      // detach() can cancel it if the element disappears in the meantime.
-      const id = window.setTimeout(() => {
-        initialCheckTimers.delete(el);
-        if (adapters.has(el)) scheduleCheck(state, true);
-      }, 200);
-      initialCheckTimers.set(el, id);
+      states.set(el, st);
+      st.unsubs.push(adapter.onTextChange(() => onTextChange(st)));
+      st.unsubs.push(adapter.onMatchClick((m, rect) => showCard(st, m, rect)));
+      startObserver();
+      scheduleCheck(st, 150);
     }
 
-    function detach(el: Element): void {
-      const initId = initialCheckTimers.get(el);
-      if (initId) {
-        window.clearTimeout(initId);
-        initialCheckTimers.delete(el);
-      }
-      const detachId = detachTimers.get(el);
-      if (detachId) {
-        window.clearTimeout(detachId);
+    function detach(el: HTMLElement): void {
+      const timer = detachTimers.get(el);
+      if (timer) {
+        window.clearTimeout(timer);
         detachTimers.delete(el);
       }
-      const state = adapters.get(el);
-      if (!state) return;
-      if (state.timer) window.clearTimeout(state.timer);
-      state.unsubChange();
-      state.unsubClick();
-      state.adapter.destroy();
-      adapters.delete(el);
+      const st = states.get(el);
+      if (!st) return;
+      states.delete(el);
+      if (st.timer) window.clearTimeout(st.timer);
+      if (st.retryTimer) window.clearTimeout(st.retryTimer);
+      st.seq++; // invalidate in-flight responses
+      for (const u of st.unsubs) u();
+      st.adapter.destroy();
+      if (cardOwner === el) {
+        card?.hide();
+        cardOwner = null;
+      }
+      if (states.size === 0) {
+        stopObserver();
+        status?.hide();
+      }
     }
 
     function teardownAll(): void {
+      for (const el of [...states.keys()]) detach(el);
       for (const id of detachTimers.values()) window.clearTimeout(id);
       detachTimers.clear();
-      for (const id of initialCheckTimers.values()) window.clearTimeout(id);
-      initialCheckTimers.clear();
-      for (const el of [...adapters.keys()]) detach(el);
       card?.destroy();
       card = null;
+      cardOwner = null;
       status?.destroy();
       status = null;
     }
 
-    function scheduleCheck(state: AdapterState, immediate: boolean): void {
-      if (state.timer != null) {
-        window.clearTimeout(state.timer);
-        state.timer = null;
-      }
-      const run = () => {
-        state.timer = null;
-        void runCheck(state);
-      };
-      if (immediate) run();
-      else state.timer = window.setTimeout(run, DEBOUNCE_MS);
+    function scheduleDetach(el: HTMLElement): void {
+      if (!states.has(el) || detachTimers.has(el)) return;
+      const id = window.setTimeout(() => {
+        detachTimers.delete(el);
+        if (el.contains(deepActiveElement())) return;
+        if (cardOwner === el && card?.isOpen()) {
+          scheduleDetach(el);
+          return;
+        }
+        detach(el);
+      }, FOCUS_GRACE_MS);
+      detachTimers.set(el, id);
     }
 
-    async function runCheck(state: AdapterState): Promise<void> {
-      const text = state.adapter.getText();
-      if (text.length < MIN_TEXT_LEN) {
-        state.adapter.setMatches([]);
-        state.currentMatches = [];
+    function stateFor(target: EventTarget | null): HTMLElement | null {
+      let cur: Node | null = target instanceof Node ? target : null;
+      while (cur) {
+        if (cur instanceof HTMLElement && states.has(cur)) return cur;
+        cur = cur.parentNode ?? (cur instanceof ShadowRoot ? cur.host : null);
+      }
+      return null;
+    }
+
+    const onFocusIn = (e: FocusEvent): void => {
+      void maybeAttach(e.composedPath()[0] ?? e.target);
+    };
+    const onFocusOut = (e: FocusEvent): void => {
+      const el = stateFor(e.composedPath()[0] ?? e.target);
+      if (el) {
+        status?.hide();
+        scheduleDetach(el);
+      }
+    };
+    document.addEventListener('focusin', onFocusIn, true);
+    document.addEventListener('focusout', onFocusOut, true);
+
+    // Editor already focused when the script loads (e.g. extension reloaded).
+    void maybeAttach(deepActiveElement());
+
+    // ---- Checking --------------------------------------------------------------
+
+    function onTextChange(st: EditorState): void {
+      const text = st.adapter.getText();
+      if (text !== st.matchesText) {
+        // Move underlines with the text right away; the server answer follows.
+        st.matches = shiftMatches(st.matchesText, text, st.matches);
+        st.matchesText = text;
+        st.adapter.setMatches(st.matches);
+      }
+      const last = text.charAt(text.length - 1);
+      scheduleCheck(st, /[\s.,;:!?¿¡)»"]/.test(last) ? DEBOUNCE_BOUNDARY_MS : DEBOUNCE_MS);
+    }
+
+    function scheduleCheck(st: EditorState, delay: number): void {
+      if (st.timer != null) window.clearTimeout(st.timer);
+      if (st.retryTimer != null) {
+        window.clearTimeout(st.retryTimer);
+        st.retryTimer = null;
+      }
+      st.timer = window.setTimeout(() => {
+        st.timer = null;
+        void runCheck(st);
+      }, delay);
+    }
+
+    function setMatches(st: EditorState, matches: DisplayMatch[], text: string): void {
+      st.matches = matches;
+      st.matchesText = text;
+      st.adapter.setMatches(matches);
+    }
+
+    async function runCheck(st: EditorState): Promise<void> {
+      if (!settings || !active || !states.has(st.adapter.element)) return;
+      const text = st.adapter.getText();
+      // No "same text as last time" shortcut: unchanged paragraphs are served
+      // from the background cache in a few ms, and re-asking restores
+      // underlines that match-shifting dropped (e.g. after an undo).
+
+      if (text.trim().length < MIN_TEXT_LEN) {
+        setMatches(st, [], text);
         return;
       }
-      if (text.length > MAX_TEXT_LEN) return;
-      if (text === state.lastCheckedText) return;
-      state.lastCheckedText = text;
+      if (text.length > MAX_TEXT_LEN) {
+        setMatches(st, [], text);
+        toastOnce('too-long', 'toast_too_long_title', 'toast_too_long_body');
+        return;
+      }
 
-      const detected = detectVariant(text).variant;
-      const variant = resolveVariant(currentSettings, origin, detected);
-      state.variant = variant;
+      const decision = decideLanguage(text, settings, origin);
+      if (!decision.language) {
+        setMatches(st, [], text);
+        return;
+      }
 
-      // Show the "checking…" pip near this editor.
-      ensureStatus().show(state.adapter.element);
+      const seq = ++st.seq;
+      const requestEpoch = epoch;
+      // Only show the pip when the answer is not instant (cache hits are).
+      const pipTimer = window.setTimeout(() => {
+        if (seq === st.seq) ensureStatus().show(st.adapter.element, 'checking');
+      }, 200);
 
       let resp: Message | undefined;
       try {
-        resp = await sendToBackground({
-          type: 'check',
-          text,
-          variantHint: variant,
-          origin,
-        });
+        const msg: Message = { type: 'check', text, language: decision.language, origin };
+        if (decision.preferredVariants) msg.preferredVariants = decision.preferredVariants;
+        resp = await sendToBackground(msg);
       } catch {
+        window.clearTimeout(pipTimer);
+        // Extension reloaded/updated: this content script is orphaned.
+        if (ctx.isInvalid) teardownAll();
+        else status?.hide();
+        return;
+      }
+      window.clearTimeout(pipTimer);
+      if (seq !== st.seq || !states.has(st.adapter.element)) return; // superseded
+
+      if (resp?.type === 'check:result') {
         status?.hide();
+        st.networkRetries = 0;
+        const current = st.adapter.getText();
+        let matches = isWantedLanguage(resp.language, settings)
+          ? toDisplayMatches(resp.matches).filter(m => !st.ignored.has(ignoreKey(m, text)))
+          : [];
+        matches = deoverlap(matches);
+        if (current !== text) matches = shiftMatches(text, current, matches);
+        setMatches(st, matches, current);
+        if (current !== text || requestEpoch !== epoch) scheduleCheck(st, DEBOUNCE_MS);
+        return;
+      }
+
+      if (resp?.type === 'check:error') {
+        handleError(st, resp);
         return;
       }
       status?.hide();
-      if (!resp) return;
-      if (state.adapter.getText() !== text) return;
-      if (resp.type === 'check:result') {
-        const localIgnore = ignoredHere.get(state.adapter.element);
-        const filtered = localIgnore
-          ? resp.matches.filter(m => !localIgnore.has(`${m.rule.id}@${m.offset}`))
-          : resp.matches;
-        state.currentMatches = filtered;
-        state.adapter.setMatches(filtered);
-      } else if (resp.type === 'check:error') {
-        if (resp.reason === 'network') maybeShowNetworkErrorToast();
+    }
+
+    function handleError(st: EditorState, err: Extract<Message, { type: 'check:error' }>): void {
+      if (err.reason === 'rate-limit') {
+        // Server busy: wait what it asked and try again, without user action.
+        const wait = (err.retryAfterMs ?? 5_000) + Math.round(Math.random() * 400);
+        ensureStatus().show(st.adapter.element, 'paused');
+        st.retryTimer = window.setTimeout(() => {
+          st.retryTimer = null;
+          void runCheck(st);
+        }, wait);
+        if (wait > 15_000) toastOnce('rate-limit', 'error_rate_limited', 'toast_rate_limited_body');
+        return;
+      }
+      ensureStatus().show(st.adapter.element, 'error');
+      if (err.reason === 'network' || err.reason === 'timeout' || err.reason === 'server') {
+        toastOnce(err.reason, 'error_offline', 'toast_offline_body');
+        if (st.networkRetries < MAX_NETWORK_RETRIES) {
+          const wait = Math.min(NETWORK_RETRY_MAX_MS, NETWORK_RETRY_BASE_MS * 2 ** st.networkRetries);
+          st.networkRetries++;
+          st.retryTimer = window.setTimeout(() => {
+            st.retryTimer = null;
+            void runCheck(st);
+          }, wait);
+        }
       }
     }
 
-    function showCardForMatch(state: AdapterState, idx: number, rect: DOMRect): void {
-      const match = state.currentMatches[idx];
-      if (!match) return;
-      ensureCard().show(match, rect, {
-        onApply: (replacement) => {
-          state.adapter.applyReplacement(match.offset, match.length, replacement);
-          state.lastCheckedText = '';
-          scheduleCheck(state, false);
+    // ---- Suggestion card ---------------------------------------------------------
+
+    function showCard(st: EditorState, match: DisplayMatch, rect: DOMRect): void {
+      const el = st.adapter.element;
+      const word = st.matchesText.slice(match.offset, match.offset + match.length);
+      cardOwner = el;
+      ensureCard().show(match, rect, word, {
+        onApply: replacement => {
+          const live = st.adapter.getText();
+          if (live.slice(match.offset, match.offset + match.length) !== word) {
+            // Text moved under us; re-check instead of replacing the wrong span.
+            scheduleCheck(st, 0);
+            return;
+          }
+          const ok = st.adapter.applyReplacement(match.offset, match.length, replacement);
+          if (ok) {
+            const after = st.adapter.getText();
+            const rest = shiftMatches(st.matchesText, after, st.matches.filter(m => m.id !== match.id));
+            setMatches(st, rest, after);
+          }
+          scheduleCheck(st, DEBOUNCE_BOUNDARY_MS);
         },
-        onAddToDictionary: () => {
-          const word = state.adapter.getText().slice(match.offset, match.offset + match.length);
-          void sendToBackground({ type: 'dict:add', word });
-          state.lastCheckedText = '';
-          scheduleCheck(state, true);
+        onAddToDictionary: async () => {
+          const lower = word.toLocaleLowerCase('ca');
+          setMatches(
+            st,
+            st.matches.filter(
+              m => st.matchesText.slice(m.offset, m.offset + m.length).toLocaleLowerCase('ca') !== lower,
+            ),
+            st.matchesText,
+          );
+          await sendToBackground({ type: 'dict:add', word }).catch(() => undefined);
         },
         onIgnoreHere: () => {
-          let set = ignoredHere.get(state.adapter.element);
-          if (!set) {
-            set = new Set();
-            ignoredHere.set(state.adapter.element, set);
-          }
-          set.add(`${match.rule.id}@${match.offset}`);
-          state.currentMatches = state.currentMatches.filter(m => m !== match);
-          state.adapter.setMatches(state.currentMatches);
+          st.ignored.add(ignoreKey(match, st.matchesText));
+          setMatches(st, st.matches.filter(m => m.id !== match.id), st.matchesText);
         },
-        onDismiss: () => {},
+        onDisableRule: async () => {
+          setMatches(st, st.matches.filter(m => m.rule.id !== match.rule.id), st.matchesText);
+          await sendToBackground({ type: 'rule:disable', ruleId: match.rule.id }).catch(() => undefined);
+        },
+        onClose: () => {
+          cardOwner = null;
+        },
       });
     }
 
-    // ---- Lazy attachment via focus -----------------------------------------
-    // Why: a previous version eagerly scanned the whole document and attached
-    // an adapter (with its own MutationObserver per contenteditable) to every
-    // editor in the page. On Instagram (100+ active comment composers, DM
-    // inputs, etc.) the cumulative observer load froze the tab.
-    //
-    // Now we only attach when the user actually focuses an editor. We detach
-    // 5 s after blur (grace lets users click the SuggestionCard without
-    // dropping the binding).
+    // ---- Unsupported pages ---------------------------------------------------------
 
-    function maybeAttachOnFocus(target: EventTarget | null): void {
-      if (!(target instanceof Element)) return;
-      let candidate: Element | null = target;
-      // Walk up to find the closest matching editor: contenteditable focus
-      // events sometimes target inner elements.
-      while (candidate && !candidate.matches(EDITOR_SELECTOR)) {
-        candidate = candidate.parentElement;
-      }
-      if (!candidate) return;
-      const pendingDetach = detachTimers.get(candidate);
-      if (pendingDetach) {
-        window.clearTimeout(pendingDetach);
-        detachTimers.delete(candidate);
-      }
-      attach(candidate);
+    if (isTop && UNSUPPORTED_HOSTS.some(re => re.test(location.hostname))) {
+      window.setTimeout(async () => {
+        const s = await loadSettings();
+        const host = location.hostname.toLowerCase();
+        if (!active || states.size > 0 || s.dismissedToasts.includes(host)) return;
+        new Toast({
+          title: t('toast_unsupported_title'),
+          body: t('toast_unsupported_body'),
+          primaryHref: `${s.serverUrl.replace(/\/+$/, '')}/`,
+          primaryLabel: t('toast_open_web'),
+          onDismiss: () => {
+            void setSettings({ dismissedToasts: [...new Set([...s.dismissedToasts, host])] });
+          },
+        });
+      }, 3_500);
     }
 
-    function scheduleDetachOnBlur(target: EventTarget | null): void {
-      if (!(target instanceof Element)) return;
-      let candidate: Element | null = target;
-      while (candidate && !adapters.has(candidate)) {
-        candidate = candidate.parentElement;
-      }
-      if (!candidate) return;
-      const id = window.setTimeout(() => {
-        detachTimers.delete(candidate!);
-        // Don't detach if the user re-focused into the editor before grace ran.
-        if (document.activeElement && candidate!.contains(document.activeElement)) return;
-        detach(candidate!);
-      }, FOCUS_GRACE_MS);
-      detachTimers.set(candidate, id);
-    }
+    // ---- Cleanup when editors leave the DOM -------------------------------------------
+    // Only observed while at least one adapter is alive, and throttled to one
+    // sweep per idle period, so idle frames cost nothing.
 
-    document.addEventListener('focusin', e => maybeAttachOnFocus(e.target), true);
-    document.addEventListener('focusout', e => scheduleDetachOnBlur(e.target), true);
+    let observer: MutationObserver | null = null;
+    let sweepScheduled = false;
 
-    // If the page already has an editor focused at script-load time
-    // (e.g. extension reload while user was typing), pick it up now.
-    if (document.activeElement) maybeAttachOnFocus(document.activeElement);
-
-    // ---- Unsupported-page toast --------------------------------------------
-    // Surface a one-time toast on hosts we know we can't help (Google Docs,
-    // Notion). Skipped if the user has dismissed this host before.
-    if (UNSUPPORTED_HOSTS.some(re => re.test(location.hostname))) {
-      const host = location.hostname.toLowerCase();
-      if (!currentSettings.dismissedToasts.includes(host)) {
-        // Wait a few seconds in case the page does eventually expose a
-        // [contenteditable] we can attach to (some Notion templates do).
-        window.setTimeout(() => {
-          if (adapters.size > 0) return; // we found something; never mind.
-          const webBase = currentSettings.serverUrl.replace(/\/+$/, '');
-          new Toast({
-            title: t('toast_unsupported_title'),
-            body: t('toast_unsupported_body'),
-            primaryHref: `${webBase}/`,
-            primaryLabel: t('toast_open_web'),
-            onDismiss: () => {
-              const fresh = new Set(currentSettings.dismissedToasts);
-              fresh.add(host);
-              void setSettings({ dismissedToasts: [...fresh] });
-            },
-          });
-        }, 3_500);
+    function sweep(): void {
+      sweepScheduled = false;
+      for (const el of [...states.keys()]) {
+        if (!el.isConnected) detach(el);
       }
     }
 
-    // ---- Cleanup observer (removed nodes only) -----------------------------
-    // We still need to know when an attached editor's host element leaves the
-    // DOM so we can release its adapter. We do NOT attach new adapters from
-    // here — focus does that. Throttled to keep the cost bounded.
-
-    let pending: MutationRecord[] = [];
-    let scheduled = false;
-    type IdleScheduler = (cb: () => void) => void;
-    const schedule: IdleScheduler =
-      typeof window.requestIdleCallback === 'function'
-        ? (cb) => {
-            window.requestIdleCallback(cb, { timeout: MUTATION_BATCH_MS * 2 });
-          }
-        : (cb) => {
-            window.setTimeout(cb, MUTATION_BATCH_MS);
-          };
-
-    function isOurOwn(node: Node | null): boolean {
-      let cur: Node | null = node;
-      while (cur) {
-        if (cur instanceof Element && cur.hasAttribute('data-cc')) return true;
-        cur = cur.parentNode;
-      }
-      return false;
-    }
-
-    function processBatch(records: MutationRecord[]): void {
-      batchCount++;
-      const real = records.filter(m => !isOurOwn(m.target));
-
-      for (const m of real) {
-        for (const node of m.removedNodes) {
-          if (!(node instanceof Element)) continue;
-          if (adapters.has(node)) detach(node);
-          if (adapters.size > 0) {
-            for (const candidate of adapters.keys()) {
-              if (node.contains(candidate)) detach(candidate);
-            }
-          }
-        }
-      }
-
-      // Periodic orphan sweep: belt-and-braces in case removedNodes missed an
-      // element (SPA tear-downs occasionally do that). Cheap because adapters
-      // is normally tiny (1 element typed-in at a time).
-      if (batchCount % SWEEP_EVERY_N_BATCHES === 0 && adapters.size > 0) {
-        for (const el of adapters.keys()) {
-          if (!document.contains(el)) detach(el);
-        }
-      }
-    }
-
-    const observer = new MutationObserver(muts => {
-      pending.push(...muts);
-      if (scheduled) return;
-      scheduled = true;
-      schedule(() => {
-        scheduled = false;
-        const batch = pending;
-        pending = [];
-        try {
-          processBatch(batch);
-        } catch {
-          // Never let an exception break the observer chain.
+    function startObserver(): void {
+      if (observer) return;
+      observer = new MutationObserver(() => {
+        if (sweepScheduled) return;
+        sweepScheduled = true;
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(sweep, { timeout: 1_000 });
+        } else {
+          window.setTimeout(sweep, 300);
         }
       });
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+    }
+
+    function stopObserver(): void {
+      observer?.disconnect();
+      observer = null;
+    }
 
     ctx.onInvalidated(() => {
-      observer.disconnect();
+      document.removeEventListener('focusin', onFocusIn, true);
+      document.removeEventListener('focusout', onFocusOut, true);
       unsubSettings();
+      stopObserver();
       teardownAll();
     });
   },
 });
+
+/** document.activeElement, descending into open shadow roots. */
+function deepActiveElement(): Element | null {
+  let el: Element | null = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
+function hostOf(origin: string): string {
+  try {
+    return new URL(origin).hostname;
+  } catch {
+    return '';
+  }
+}

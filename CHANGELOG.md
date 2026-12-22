@@ -8,6 +8,46 @@ El format segueix [Keep a Changelog](https://keepachangelog.com/ca/1.1.0/) i el 
 
 (canvis encara no llançats)
 
+## [0.3.0] – 2026-12-22
+
+Revisió integral: fiabilitat, precisió dels subratllats, rendiment i servidor.
+
+### Fixed
+- **Les correccions s'aturaven en silenci.** El servidor limitava a 30 peticions/minut per IP (ràfega de 10) i l'extensió ignorava els 429. Ara el servidor admet un ús real, retorna `Retry-After`, i l'extensió fa una pausa i **reintenta sola**.
+- **Límit compartit per tots els usuaris.** LanguageTool veia totes les peticions amb la IP del proxy, de manera que el seu límit era global. Activat `trustXForwardForHeader` (amb `X-Forwarded-For` net des de nginx).
+- **Línies enganxades als editors rics** (Gmail, WhatsApp Web, Outlook, Slack…): `<div>Hola</div><div>com estàs</div>` s'enviava com «Holacom estàs» i generava errors falsos. Ara cada bloc i cada `<br>` és un salt de línia.
+- **Subratllats desalineats en `<textarea>`/`<input>`**: el mirall no forçava `border-box`, no compensava la barra de desplaçament ni centrava el text dels `<input>`; els *matches* solapats duplicaven text i desplaçaven tota la resta.
+- **Targeta equivocada**: l'índex del subratllat no corresponia al *match* mostrat.
+- **Clic sobre una paraula subratllada** obria la targeta però no hi posava el cursor ni deixava seleccionar.
+- **Subratllats que desapareixien** en tenir dos editors `contenteditable` (un sol `Highlight` global sobreescrit).
+- **Substitucions que trencaven editors** (Lexical, ProseMirror, Slate, Draft.js): ara passen per `execCommand('insertText')` i **Ctrl+Z funciona**.
+- **Detector de variant**: el `\b` de JavaScript no reconeix paraules accentuades («és», «però», «perquè», «està»…), que no comptaven mai; el català central amb molts «es diu / es fa» es classificava com a balear.
+- Tornar a activar l'extensió o un web ja no requereix recarregar la pàgina; canviar variant, diccionari o regles es reflecteix a l'instant.
+- «Ignora aquí» ja no torna a aparèixer després d'editar més amunt (clau per regla + text, no per posició).
+- Capçaleres CORS duplicades (`*` de LanguageTool + la de nginx).
+- `extension.zip` es podia servir des de la memòria cau durant 7 dies després d'una actualització.
+
+### Added
+- **Colors per tipus d'error**: vermell (ortografia), ambre (gramàtica), blau (estil i tipografia).
+- **Els subratllats segueixen el text mentre escrius**, abans que arribi la resposta del servidor.
+- **Comprovació incremental per paràgrafs** amb memòria cau: només s'envien les línies que canvien; peticions idèntiques es fusionen.
+- **Detecció d'idioma ampliada**: català (central, valencià, balear), castellà i anglès/francès/italià/portuguès/alemany; els textos llargs dubtosos els decideix el fastText del servidor. Opció per no corregir altres llengües.
+- **Mode exigent** (`level=picky`).
+- **Desactiva la regla** des de la targeta, i llista de regles desactivades a la configuració.
+- Enllaç **Més informació** a l'explicació de la regla.
+- Funciona dins d'**iframes** (TinyMCE, CKEditor 4, WordPress clàssic, Moodle) i en editors amb **shadow DOM**.
+- **Menú contextual** «Comprova la selecció al corrector web».
+- Popup amb estat de la connexió, versió i botó per **tornar a activar** un web desactivat.
+- Proves: unitàries (paràgrafs, servei de comprovació, idioma, desplaçament de *matches*, aplanament) i E2E amb Playwright.
+
+### Changed
+- **Privadesa**: no es llegeixen mai camps de correu, URL, telèfon, números, contrasenyes, codis d'un sol ús, dades de pagament, ni camps amb `spellcheck="false"` / `data-gramm="false"`, ni editors de codi.
+- Peticions amb temps d'espera (15 s), sense cookies ni *referrer*.
+- Els marcs sense cap editor no llegeixen la configuració ni observen el DOM (cost gairebé nul en iframes de publicitat).
+- Notion ja no es considera incompatible (els seus blocs són `contenteditable`).
+- Requereix Chrome/Edge/Brave 116 o posterior.
+- Eliminat l'enllaç de donatius (el compte no existia).
+
 ## [0.2.0] – 2026-05-08
 
 ### Added
@@ -58,6 +98,7 @@ Versió inicial del projecte.
 - `_locales/` no s'incloïa al build de WXT (movent-lo a `extension/public/`).
 - Avís "extensió alenteix el navegador" en SPAs com Drive/Twitter: throttling del MutationObserver global + skip dels nostres propis nodes (`data-cc`).
 
-[Unreleased]: https://github.com/humbertblanco/correctorcatala/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/humbertblanco/correctorcatala/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/humbertblanco/correctorcatala/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/humbertblanco/correctorcatala/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/humbertblanco/correctorcatala/releases/tag/v0.1.0

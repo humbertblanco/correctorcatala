@@ -1,117 +1,229 @@
 import type { ResolvedVariant } from './types';
 
-// Two-stage detector:
-//   1. Catalan-vs-Spanish (language). Catalan wins by default; Spanish only if it
-//      decisively beats Catalan markers AND clears an absolute floor.
-//   2. If Catalan, narrow to standard / Valencian / Balearic by sub-dialect markers.
+// Local, dependency-free language guesser tuned for what Catalan speakers type
+// in a browser: Catalan (central / Valencian / Balearic), Spanish, and the
+// usual "other" languages (English, French, Italian, Portuguese, German).
 //
-// Each marker is a regex (global, case-insensitive) plus a weight; we sum hits.
+// Stage 1 — language: weighted marker hits for Catalan vs Spanish (the hard
+//           pair) plus distinctive stop-words for the other languages.
+// Stage 2 — if Catalan, narrow to standard / Valencian / Balearic.
+//
+// IMPORTANT: never use `\b` here. In JS `\b` is ASCII-only, so `\bés\b`,
+// `\bperò\b` or `\bestà\b` silently never match (accented letters count as
+// non-word characters). Every pattern goes through `word()` instead, which
+// uses Unicode-aware look-arounds.
 
 interface Marker {
   re: RegExp;
   w: number;
 }
 
+const L = '\\p{L}\\p{M}';
+/** Whole-word, case-insensitive, Unicode-aware pattern. */
+function word(body: string, w: number): Marker {
+  return { re: new RegExp(`(?<![${L}'’·-])(?:${body})(?![${L}'’·-])`, 'giu'), w };
+}
+function raw(body: string, w: number, flags = 'giu'): Marker {
+  return { re: new RegExp(body, flags), w };
+}
+
 // ---------------------------------------------------------------------------
-// Spanish markers — chosen so most don't appear in Catalan text.
+// Spanish markers — chosen so they don't appear in Catalan text.
 // ---------------------------------------------------------------------------
 const SPANISH: Marker[] = [
-  // Unique characters / suffixes — strong signal across most Spanish text.
-  { re: /ñ/gi, w: 3 },
-  { re: /\b\w+ción\b/gi, w: 2 },                  // Catalan equivalent: -ció
-  { re: /\b\w+mente\b/gi, w: 1 },                 // Catalan equivalent: -ment
-
-  // Pronouns / demonstratives only Spanish
-  { re: /\b(nosotros|vosotros|ellos|ellas|usted|ustedes)\b/gi, w: 3 },
-  { re: /\b(unos|unas|esto|eso|aquello)\b/gi, w: 2 },
-
-  // Common adverbs / function words only Spanish
-  { re: /\bmuy\b/gi, w: 2 },
-  { re: /\bhay\b/gi, w: 2 },                                          // Catalan: "hi ha"
-  { re: /\b(qué|cómo|cuándo|dónde|por\s+qué|porqué)\b/gi, w: 2 },
-  { re: /\b(más|también|después|antes|porque|todavía|así|aquí|allí|sólo|solo)\b/gi, w: 2 },
-
-  // Verb forms only Spanish (Catalan equivalents have grave accents)
-  { re: /\b(está|están|estás|estoy|estamos|estuvieron|estuvo)\b/gi, w: 2 },
-  { re: /\b(haber|tener|hacer|dijo|hizo|tuvo|hubo|sido|hecho)\b/gi, w: 2 },
-  { re: /\b(será|sería|serán|sean|hayan)\b/gi, w: 1 },
-  { re: /\b(soy|eres|fue|fueron|seré|seríamos)\b/gi, w: 1 },
-
-  // Spanish-distinctive nouns/adjectives without Catalan cognates
-  { re: /\b(cliente|clientes|cuenta|cuentas|pedido|pedidos|prueba|pruebas|errores)\b/gi, w: 2 },
-  { re: /\b(día|días|mes|año|años|mañana|noche|tarde)\b/gi, w: 1 },
-
-  // Prepositions / connectors only Spanish
-  { re: /\b(con|sin|hacia|hasta|desde|durante|según)\b/gi, w: 1 },
-  { re: /\b(aunque|pues|entonces|mientras|siempre|nunca|jamás|ahora)\b/gi, w: 1 },
+  raw('ñ', 3),
+  raw(`[${L}]+ción(?![${L}])`, 2), // Catalan: -ció
+  raw(`[${L}]{3,}mente(?![${L}])`, 1), // Catalan: -ment
+  raw('[¿¡]', 2),
+  word('nosotros|nosotras|vosotros|vosotras|ellos|ellas|usted|ustedes', 3),
+  word('unos|unas|los|esto|eso|aquello|estos|esos', 2),
+  word('muy|hay|pero|y|lo que|lo', 1),
+  word('qué|cómo|cuándo|dónde|cuál|quién|porqué', 2),
+  word('más|también|después|antes|porque|todavía|así|aquí|allí|sólo|solo|ahora|entonces', 2),
+  word('está|están|estás|estoy|estamos|estuvo|estaba|estaban', 2),
+  word('haber|tener|hacer|dijo|hizo|tuvo|hubo|sido|hecho|tengo|tiene|tienen|puedo|puede|pueden|quiero|quiere', 2),
+  word('será|sería|serán|sean|hayan|fue|fueron|soy|eres', 1),
+  word('cliente|clientes|cuenta|cuentas|pedido|pedidos|prueba|pruebas|errores|gracias|bueno|nuevo|nueva|mismo|misma', 2),
+  word('día|días|año|años|mañana|noche|hoy|semana', 1),
+  word('con|sin|hacia|hasta|desde|durante|según|para', 1),
+  word('aunque|pues|mientras|siempre|nunca|jamás|cuando|donde|como', 1),
 ];
 
 // ---------------------------------------------------------------------------
-// Catalan-distinctive markers (vs Spanish and other Romance).
-// Used only for the language-vs-Spanish discrimination step.
+// Catalan-distinctive markers (vs Spanish and other Romance languages).
 // ---------------------------------------------------------------------------
-const CATALAN_DISTINCTIVE: Marker[] = [
-  { re: /[àèò]/g, w: 3 },                                             // grave accents → Catalan/Italian; very rare in Spanish
-  { re: /\bamb\b/gi, w: 3 },
-  { re: /\bperò\b/gi, w: 3 },
-  { re: /\bperquè\b/gi, w: 3 },
-  { re: /\bnomés\b/gi, w: 3 },
-  { re: /\bmés\b/gi, w: 2 },
-  { re: /\btambé\b/gi, w: 2 },
-  { re: /\b(hi\s+ha|n'hi\s+ha|no\s+hi\s+ha)\b/gi, w: 3 },
-  { re: /\b(els|les|nostres|vostres)\b/gi, w: 1 },
-  { re: /\b(jo|nosaltres|vosaltres)\b/gi, w: 2 },
-  { re: /\b(aquest|aquesta|aquests|aquestes|aquell|aquella)\b/gi, w: 2 },
-  { re: /\b(és|sóc|som|sou|estem|estan|està|estàs|estic)\b/gi, w: 2 },
-  { re: /\bd'(un|una|aquesta|aquest|això|aquell)\b/gi, w: 2 },
-  { re: /\bque\s+\w+r\b/gi, w: 0 },                                   // intentionally neutral
+const CATALAN: Marker[] = [
+  raw('[àèò]', 2), // grave accents: Catalan (or Italian, handled below)
+  raw('l·l', 3),
+  raw(`(?<![${L}])(?:l|d|s|m|t|n)['’][${L}]`, 1), // l'home, d'aquí, s'ha…
+  word('amb|però|perquè|només|també|molt|molts|molta|moltes|gaire|gaires', 3),
+  word('més|doncs|encara|aleshores|llavors|ara|avui|ahir|demà|sempre|mai|res|ningú|cap', 2),
+  word("hi ha|n'hi ha|no hi ha|hi havia", 3),
+  word('els|les|uns|unes|nostre|nostra|nostres|vostre|vostra|vostres|seu|seva|seus|seves', 1),
+  word('jo|nosaltres|vosaltres|ells|elles', 2),
+  word('aquest|aquesta|aquests|aquestes|aquell|aquella|aquells|aquelles|això|allò|aquí|allà', 2),
+  word('és|sóc|som|sou|estem|esteu|estan|està|estàs|estic|eren|serà', 2),
+  word('fer|fet|feia|faig|fem|feu|tenir|tinc|tens|té|tenim|teniu|tenen|anar|vaig|anem|aneu', 2),
+  word('què|qui|quan|on|com|quin|quina|quins|quines', 1),
+  word('dels|als|pel|pels|per|sense|fins|cap a', 1),
+  word('bon dia|bona tarda|bona nit|moltes gràcies|gràcies|si us plau|adéu', 3),
 ];
 
 // ---------------------------------------------------------------------------
-// Catalan sub-dialect markers (only consulted if language is Catalan).
+// Other languages — short, highly distinctive function words only.
+// ---------------------------------------------------------------------------
+const OTHER: Record<'en' | 'fr' | 'it' | 'pt' | 'de', Marker[]> = {
+  en: [
+    word('the|and|is|are|was|were|be|been|of|to|in|that|this|with|for|you|it|have|has|not|but|what|which|would|could|should|there|their|they|will|just|about|from|your|my|we', 1),
+    word("i'm|don't|it's|can't|won't|isn't|didn't|i'll|you're", 3),
+  ],
+  fr: [
+    word("le|les|des|du|est|sont|et|une|dans|pour|pas|qui|que|avec|sur|nous|vous|ils|elles|mais|ou|où|être|avoir|très|cette|ces|aussi|je|tu|il|c'est|n'est|j'ai|aujourd'hui", 1),
+    raw('[êâîûôœç]', 1),
+  ],
+  it: [
+    word('il|gli|della|delle|degli|che|non|sono|è|uno|questo|questa|perché|anche|molto|ciao|grazie|essere|fare|dove|quando|come|cosa|io|tu|lui|lei|noi|voi|loro', 1),
+  ],
+  pt: [
+    word('não|são|uma|isso|isto|muito|também|você|vocês|obrigado|obrigada|está|estão|pelo|pela|nós|ele|ela|eles|elas|então|já|mais', 1),
+    raw('[ãõ]', 3),
+  ],
+  de: [
+    word('der|die|das|und|ist|nicht|ich|du|sie|wir|ihr|mit|auf|für|von|zu|ein|eine|einen|dem|den|auch|aber|oder|wenn|sehr|danke|bitte|heute', 1),
+    raw('[äöüß]', 2),
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// Catalan sub-dialect markers (only consulted if the text is Catalan).
 // ---------------------------------------------------------------------------
 const VALENCIAN: Marker[] = [
-  { re: /\bhui\b/gi, w: 2 },
-  { re: /\b(este|esta|estos|estes)\b/gi, w: 1 },
-  { re: /\b(eixe|eixa|eixos|eixes)\b/gi, w: 2 },
-  { re: /\b(xiquet|xiqueta|xiquets|xiquetes)\b/gi, w: 2 },
-  { re: /\b(xicot|xicota|xicots|xicotes)\b/gi, w: 2 },
-  { re: /\b(meua|teua|seua|meues|teues|seues)\b/gi, w: 2 },
-  { re: /\bvore\b/gi, w: 1 },
-  { re: /\bagarrar\b/gi, w: 1 },
-  { re: /\b(sancer|sancera)\b/gi, w: 2 },
-  { re: /\b(mosatros|nosatres)\b/gi, w: 3 },
-  { re: /\b(matalaf|matalafs)\b/gi, w: 2 },
-  { re: /\b(huit|deneu|setze)\b/gi, w: 1 },
+  word('hui', 2),
+  word('este|esta|estos|estes|açò', 1),
+  word('eixe|eixa|eixos|eixes', 2),
+  word('xiquet|xiqueta|xiquets|xiquetes|xicot|xicota|xicots|xicotes|xicotet|xicoteta', 2),
+  word('meua|teua|seua|meues|teues|seues', 2),
+  word('vore|eixir|eixim|ix|iscam|agarrar|arreplegar|espill|melic|corfa|creïlla|dacsa|bresquilla', 1),
+  word('siga|sigues|siguen|puga|pugues|puguen|tinga|tingues|tinguen|faça|faces|facen|haja|hages|hagen|estiga|estigues|estiguen|vinga|vingues|vinguen|isca', 2),
+  word('sancer|sancera|matalaf|matalafs|huit|dènou|devuit|deneu|setze', 1),
+  word('mosatros|nosatres|vosatres', 3),
 ];
 
 const BALEARIC: Marker[] = [
-  { re: /\bnoltros\b/gi, w: 3 },
-  { re: /\b(vatros|voltros)\b/gi, w: 3 },
-  { re: /\b(atlot|atlota|atlots|atlotes)\b/gi, w: 3 },
-  { re: /\b(qualcun|qualcuna)\b/gi, w: 2 },
-  { re: /\bidò\b/gi, w: 2 },
-  { re: /\bendemés\b/gi, w: 2 },
-  { re: /\bmos\s+(diu|fa|ha|han|donar|donà|portà|veu|veus|sentí|sent)\b/gi, w: 2 },
-  { re: /\b\w+àrem\b/gi, w: 2 },
-  { re: /(?:^|[\s.,;:!?¡¿—–])(es|sa|ses|s')\s+[a-zàèéíòóúïüç]/gi, w: 1 },
-  { re: /\b(nin|nina|nins|nines)\b/gi, w: 1 },
+  word('noltros|voltros|vatros', 3),
+  word('atlot|atlota|atlots|atlotes|al·lot|al·lota|al·lots|al·lotes|nin|nina|nins|nines', 3),
+  word('qualcú|qualcun|qualcuna|qualque|qualques|idò|endemés|devers|davers|xerrar|xerram|xerrau|cercar', 2),
+  word('estam|anam|feim|deim|veim|pensam|parlam|tornam|cercam|sabem', 2),
+  word('estau|anau|feis|deis|veis|pensau|parlau|tornau|cercau|xerrau|venis', 2),
+  raw(`(?<![${L}])[${L}]+àrem(?![${L}])`, 2), // anàrem, parlàrem
+  // Salat articles. Only `ses`/`sa` + lowercase noun and contracted `des`/`as`.
+  // `es`/`s'` are left out on purpose: they are the everyday reflexive pronoun
+  // in central Catalan ("es diu", "s'ha fet") and used to flip central texts
+  // to Balearic. `es` + noun is counted below, excluding common verbs.
+  word('ses', 2),
+  raw(`(?<![${L}])sa\\s+(?=[a-zàèéíòóúïüç])`, 1),
+  raw(`(?<![${L}])(?:des|as|amb es|per es|a es|de es|tots es|totes ses)\\s+(?=[a-zàèéíòóúïüç])`, 1),
+  {
+    re: new RegExp(
+      `(?<![${L}'’])es\\s+(?!(?:va|van|vas|vam|pot|poden|fa|fan|diu|diuen|troba|troben|tracta|considera|refereix|veu|veuen|sent|queda|queden|posa|posen|deu|deuen|havia|havien|vol|volen|sol|solen|converteix|presenta|mostra|utilitza|usa|pugui|puguin|faci|facin|digui|diguin|vegi|vegin|trobi|trobin|quedi|quedin|produeix|produeixen|coneix|anomena|anomenen|dona|donen|dedica|basa|basen|celebra|celebren|manté|mantenen|obre|tanca|desenvolupa|necessita|espera|esperen|creu|nota|nota|sap|saben|feia|feien|podia|podien|tractava|trobava|trobaven|deia|deien|veia|veien|dirà|farà|faran|podrà|podran|tindrà|hauria|podria|haurien|podrien|és|una|un|el|la|els|les|en|de|que|a|i|o|ha|han)(?![${L}]))[a-zàèéíòóúïüç]`,
+      'giu',
+    ),
+    w: 1,
+  },
 ];
 
 const NEUTRAL_THRESHOLD = 3;
 const RATIO_THRESHOLD = 1.8;
-// Lowered from 4 → 3 so generic Spanish text (no ñ / nosotros / muy etc.)
-// still picks up via the broader -ción / verb-form markers added below.
 const ES_FLOOR = 3;
 const ES_DOMINANCE = 1.5;
+const OTHER_MIN_RATIO = 0.18; // share of tokens that are stop-words of that language
+const OTHER_DOMINANCE = 1.3;
+
+/** Below this length the guess is unreliable; callers fall back to defaults. */
+export const MIN_DETECT_LEN = 30;
 
 function score(text: string, markers: Marker[]): number {
   let s = 0;
   for (const m of markers) {
+    if (m.w === 0) continue;
+    m.re.lastIndex = 0;
     const matches = text.match(m.re);
     if (matches) s += matches.length * m.w;
   }
   return s;
+}
+
+function countWords(text: string): number {
+  const m = text.match(new RegExp(`[${L}]+`, 'gu'));
+  return m ? m.length : 0;
+}
+
+export type DetectedLang = 'ca' | 'es' | 'en' | 'fr' | 'it' | 'pt' | 'de' | 'unknown';
+
+export interface LanguageGuess {
+  lang: DetectedLang;
+  /** Catalan sub-variant when lang = 'ca' (otherwise 'ca-ES'). */
+  caVariant: Exclude<ResolvedVariant, 'es'>;
+  scores: { va: number; ba: number; es: number; ca: number; other: number };
+}
+
+/** Strip things that are never prose: URLs, e-mails, @mentions, #tags, code. */
+function prose(text: string): string {
+  return text
+    .replace(/https?:\/\/\S+|www\.\S+/gi, ' ')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, ' ')
+    .replace(/[@#][\w.-]+/g, ' ')
+    .replace(/`[^`]*`/g, ' ');
+}
+
+export function detectLanguage(input: string): LanguageGuess {
+  const text = prose(input);
+  const empty = { va: 0, ba: 0, es: 0, ca: 0, other: 0 };
+  if (text.trim().length < MIN_DETECT_LEN) {
+    return { lang: 'unknown', caVariant: 'ca-ES', scores: empty };
+  }
+
+  const es = score(text, SPANISH);
+  const ca = score(text, CATALAN);
+
+  // Other languages: ratio of distinctive stop-words over all words.
+  const words = Math.max(1, countWords(text));
+  let bestOther: DetectedLang = 'unknown';
+  let bestOtherRatio = 0;
+  for (const [lang, markers] of Object.entries(OTHER) as [keyof typeof OTHER, Marker[]][]) {
+    const r = score(text, markers) / words;
+    if (r > bestOtherRatio) {
+      bestOtherRatio = r;
+      bestOther = lang;
+    }
+  }
+  const caRatio = ca / words;
+  const esRatio = es / words;
+  if (
+    bestOtherRatio >= OTHER_MIN_RATIO &&
+    bestOtherRatio > Math.max(caRatio, esRatio) * OTHER_DOMINANCE
+  ) {
+    return { lang: bestOther, caVariant: 'ca-ES', scores: { ...empty, es, ca, other: bestOtherRatio } };
+  }
+
+  if (es >= ES_FLOOR && es > ca * ES_DOMINANCE) {
+    return { lang: 'es', caVariant: 'ca-ES', scores: { ...empty, es, ca, other: bestOtherRatio } };
+  }
+  if (ca < 2 && es < ES_FLOOR) {
+    // No real signal either way (e.g. lists of names, codes, other languages).
+    return { lang: 'unknown', caVariant: 'ca-ES', scores: { ...empty, es, ca, other: bestOtherRatio } };
+  }
+
+  const va = score(text, VALENCIAN);
+  const ba = score(text, BALEARIC);
+  const scores = { va, ba, es, ca, other: bestOtherRatio };
+  const subMax = Math.max(va, ba);
+  let caVariant: LanguageGuess['caVariant'] = 'ca-ES';
+  if (subMax >= NEUTRAL_THRESHOLD) {
+    if (va > ba && va >= ba * RATIO_THRESHOLD) caVariant = 'ca-ES-valencia';
+    else if (ba > va && ba >= va * RATIO_THRESHOLD) caVariant = 'ca-ES-balear';
+  }
+  return { lang: 'ca', caVariant, scores };
 }
 
 export interface DetectResult {
@@ -119,33 +231,12 @@ export interface DetectResult {
   scores: { va: number; ba: number; es: number; ca: number };
 }
 
+/**
+ * Back-compat helper: Catalan variant or Spanish. Anything that is not
+ * clearly Spanish is treated as Catalan.
+ */
 export function detectVariant(text: string): DetectResult {
-  const empty = { va: 0, ba: 0, es: 0, ca: 0 };
-  if (text.length < 30) {
-    return { variant: 'ca-ES', scores: empty };
-  }
-
-  const es = score(text, SPANISH);
-  const ca = score(text, CATALAN_DISTINCTIVE);
-
-  // Stage 1: is it Spanish?
-  if (es >= ES_FLOOR && es > ca * ES_DOMINANCE) {
-    return { variant: 'es', scores: { va: 0, ba: 0, es, ca } };
-  }
-
-  // Stage 2: Catalan sub-dialect.
-  const va = score(text, VALENCIAN);
-  const ba = score(text, BALEARIC);
-  const subMax = Math.max(va, ba);
-
-  if (subMax < NEUTRAL_THRESHOLD) {
-    return { variant: 'ca-ES', scores: { va, ba, es, ca } };
-  }
-  if (va > ba && va >= ba * RATIO_THRESHOLD) {
-    return { variant: 'ca-ES-valencia', scores: { va, ba, es, ca } };
-  }
-  if (ba > va && ba >= va * RATIO_THRESHOLD) {
-    return { variant: 'ca-ES-balear', scores: { va, ba, es, ca } };
-  }
-  return { variant: 'ca-ES', scores: { va, ba, es, ca } };
+  const g = detectLanguage(text);
+  const { va, ba, es, ca } = g.scores;
+  return { variant: g.lang === 'es' ? 'es' : g.caVariant, scores: { va, ba, es, ca } };
 }

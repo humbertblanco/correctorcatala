@@ -1,0 +1,2 @@
+# Playwright output (traces, screenshots, request logs) and throwaway profiles
+.results/

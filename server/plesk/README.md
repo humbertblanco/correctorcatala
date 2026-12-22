@@ -22,9 +22,10 @@ Plesk continua gestionant l'emissió i renovació del certificat — només "red
 
 | Fitxer                              | Què fa                                                                  |
 |-------------------------------------|-------------------------------------------------------------------------|
-| `cc-shared.conf`                    | http-context: rate-limit zone + CORS allow-list. Va a `/etc/nginx/conf.d/`. |
-| `cc-corrector.conf.template`        | server block, renderitzat amb `envsubst` per `plesk-deploy.sh`.         |
-| `plesk-deploy.sh`                   | Script idempotent: crea subdomini, emet LE, instal·la configs, recarrega nginx, smoke-test. |
+| `cc-shared.conf`                    | Context `http`: zones de rate-limit (`cc_check`, `cc_meta`, `cc_conn`), llista d'IPs exemptes, allow-list CORS. Va a `/etc/nginx/conf.d/`. |
+| `cc-corrector.conf.template`        | `log_format cc_noquery` (log sense query string; ha d'anar aquí perquè `cc-corrector` es carrega abans que `cc-shared`) + server blocks (API `/v2/`, `/healthz`, landing estàtica). Renderitzat amb `envsubst` per `plesk-deploy.sh`. |
+| `aa-default-fallback.conf`          | Còpia del `server.conf` de Plesk amb `default_server` explícit (vegeu `docs/DEPLOYMENT_NOTES.md`, Gotcha #1). Específic d'aquest servidor (IPs i certificat): no l'instal·la l'script, només comprova que hi sigui. |
+| `plesk-deploy.sh`                   | Desplegament idempotent i transaccional (vegeu a sota).                 |
 | `README.md`                         | Aquest document.                                                        |
 
 ## Ús
@@ -32,22 +33,34 @@ Plesk continua gestionant l'emissió i renovació del certificat — només "red
 ```bash
 cd /opt/corrector/server
 cp .env.example .env
-$EDITOR .env                # DOMAIN, EMAIL_FOR_LE, HOST_PORT (per defecte 8011)
-docker compose up -d        # arrenca LT a 127.0.0.1:${HOST_PORT}
-./plesk/plesk-deploy.sh     # crea subdomini Plesk + LE + nginx override
+$EDITOR .env                       # DOMAIN, EMAIL_FOR_LE, HOST_PORT=8011, LANGUAGETOOL_IMAGE fixada
+./plesk/plesk-deploy.sh --dry-run  # mostra el diff de la config i què faria; no canvia res
+./plesk/plesk-deploy.sh            # desplega
 ```
 
-Re-execució més tard (canvis a `.env` o als fitxers): `./plesk/plesk-deploy.sh` un altre cop. És idempotent.
+Què fa `plesk-deploy.sh`, pensat per a un nginx compartit amb 100+ vhosts:
+
+1. **No toca res si nginx ja està trencat** (`nginx -t` previ) o si falta `aa-default-fallback.conf`.
+2. Crea el subdomini i emet el certificat **només si falten** (o amb `--issue-cert`). Abans emetia un certificat a cada execució (límits de Let's Encrypt).
+3. Comprova que la imatge de LT ja és local; si caldria descarregar-la, s'atura abans de tocar nginx (tret de `--allow-pull`).
+4. Renderitza `cc-shared.conf` + `cc-corrector.conf`. Si són idèntics als instal·lats, no recarrega res.
+5. Còpia de seguretat a `/var/backups/corrector/nginx/<data>/`, instal·lació, `nginx -t`, **`systemctl reload nginx` (mai restart)** i verificació que la config nova és la que serveix nginx (capçalera `X-Corrector-Config` de `/healthz`: un reload rebutjat no dona error). Si alguna cosa falla, restaura la còpia i surt amb codi ≠ 0.
+6. `docker compose up -d languagetool` (només recrea el contenidor si la imatge o l'entorn han canviat) i espera que `127.0.0.1:${HOST_PORT}/v2/languages` contingui `ca-ES`.
+7. Smoke test complet amb `scripts/healthz.sh` (CORS, una sola capçalera ACAO, matches, landing).
+
+Opcions: `--dry-run`, `--issue-cert`, `--skip-lt`, `--allow-pull`, `--no-smoke`. Codis de sortida documentats a la capçalera de l'script.
 
 ## Renovació TLS
 
-Plesk renova automàticament el certificat (els seus cron's d'extensió `letsencrypt`). El nostre server block apunta al fitxer que Plesk manté, així que la renovació funciona sense canvis al nostre costat.
+Plesk renova automàticament el certificat (els seus cron's d'extensió `letsencrypt`). El nostre server block apunta al fitxer que Plesk manté. Si en una renovació Plesk canviés la **ruta** del fitxer, n'hi ha prou amb tornar a executar `./plesk/plesk-deploy.sh --skip-lt` (detecta la ruta nova). Vegeu `docs/DEPLOYMENT_NOTES.md` per a un cron opcional que ho fa sol.
 
 ## Desfer (cleanup)
 
 ```bash
 rm /etc/nginx/conf.d/cc-corrector.conf /etc/nginx/conf.d/cc-shared.conf
-systemctl reload nginx
+nginx -t && systemctl reload nginx
 docker compose down
 plesk bin subdomain --remove corrector -domain damosenelblanco.com   # opcional
 ```
+
+Per tornar a la versió anterior en lloc d'esborrar-ho tot, vegeu "Rollback" a `docs/DEPLOYMENT_NOTES.md`.
